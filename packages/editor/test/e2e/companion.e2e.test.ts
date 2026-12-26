@@ -21,7 +21,7 @@ import {
   createCompanionClient,
   createCompanionHandler,
 } from '../../src/bridge'
-import { connectTextureInvalidation } from '../../src/piskel/textureInvalidation'
+import { connectTextureInvalidation } from '../../src/pixelPal/textureInvalidation'
 import { createAssetStore } from '../../src/project/assetStore'
 import { createEditorStore, redo, undo } from '../../src/store'
 import { recorder } from '../helpers'

@@ -1,17 +1,6 @@
-import {
-  type RgbaImage,
-  type Unsubscribe,
-  dataUrlToPng,
-  decodePng,
-  serializePiskel,
-} from '@rpgstudio/core'
+import { type RgbaImage, type Unsubscribe, decodePng, serializePiskel } from '@rpgstudio/core'
 
-import {
-  type AdapterMessage,
-  AdapterMessageSchema,
-  HOST_SOURCE,
-  type HostMessage,
-} from './protocol.ts'
+import { type HostMessage, type PixelPalMessage, PixelPalMessageSchema } from './protocol.ts'
 
 export interface SpriteFiles {
   readText: (path: string) => string | undefined
@@ -22,8 +11,8 @@ export interface SpriteFiles {
 /** Decodes any PNG the browser can show into raw pixels. */
 export type ImageDecoder = (bytes: Uint8Array) => Promise<RgbaImage>
 
-export interface PiskelBridgeOptions {
-  /** The window of the Piskel iframe, or null while it is not loaded. */
+export interface PixelPalBridgeOptions {
+  /** The window of the Pixel Pal iframe, or null while it is not loaded. */
   readonly target: () => Window | null
   /** Messages are accepted only from this origin (the editor's own). */
   readonly origin: string
@@ -41,14 +30,14 @@ export interface SavedSprite {
   readonly frames: number
 }
 
-export interface PiskelBridge {
-  /** Resolves once Piskel has loaded the asset. Rejects if it reports an error. */
+export interface PixelPalBridge {
+  /** Resolves once Pixel Pal has loaded the asset. Rejects if it reports an error. */
   open: (assetPath: string) => Promise<void>
-  /** Asks Piskel for its current document; resolves after the files are written. */
+  /** Asks Pixel Pal for its current document; resolves after the files are written. */
   save: () => Promise<SavedSprite>
   onError: (listener: (message: string) => void) => Unsubscribe
   onReady: (listener: () => void) => Unsubscribe
-  /** Fires for every save, including ones started from Piskel's own button. */
+  /** Fires for every save, including ones started with Ctrl+S inside Pixel Pal. */
   onSaved: (listener: (sprite: SavedSprite) => void) => Unsubscribe
   isReady: () => boolean
   dispose: () => void
@@ -70,25 +59,25 @@ export const decodeImageInBrowser: ImageDecoder = async (bytes) => {
 }
 
 /**
- * The editor's side of the postMessage conversation with the embedded Piskel
+ * The editor's side of the postMessage conversation with the embedded Pixel Pal
  * page. Opening an asset sends its `.piskel` document (layers and frames
  * included, or one built from the PNG); a save writes the updated `.png` and
  * `.piskel` into the project, which in turn resets the texture cache so the map
  * canvas shows the new art at once.
  */
-export const createPiskelBridge = ({
+export const createPixelPalBridge = ({
   target,
   origin,
   files,
   listenOn = window,
   decodeImage = decodeImageInBrowser,
-}: PiskelBridgeOptions): PiskelBridge => {
+}: PixelPalBridgeOptions): PixelPalBridge => {
   let ready = false
   let counter = 0
   let currentBase: string | null = null
   let pending: ReadonlyMap<
     string,
-    { resolve: (value: AdapterMessage) => void; reject: (error: Error) => void }
+    { resolve: (value: PixelPalMessage) => void; reject: (error: Error) => void }
   > = new Map()
   let errorListeners: readonly ((message: string) => void)[] = []
   let readyListeners: readonly (() => void)[] = []
@@ -104,27 +93,32 @@ export const createPiskelBridge = ({
     frame.postMessage(message, origin)
   }
 
-  const request = (build: (requestId: string) => HostMessage): Promise<AdapterMessage> => {
+  const request = (build: (id: string) => HostMessage): Promise<PixelPalMessage> => {
     counter += 1
-    const requestId = `req-${counter}`
+    const id = `req-${counter}`
     return new Promise((resolve, reject) => {
-      pending = new Map(pending).set(requestId, { resolve, reject })
-      send(build(requestId))
+      pending = new Map(pending).set(id, { resolve, reject })
+      send(build(id))
     })
   }
 
-  const settle = (requestId: string | undefined, message: AdapterMessage): void => {
-    // Messages without an id answer the oldest open request (the adapter's own button).
-    const key = requestId ?? [...pending.keys()][0]
-    const waiter = key === undefined ? undefined : pending.get(key)
-    if (!waiter || key === undefined) return
-    pending = new Map([...pending].filter(([id]) => id !== key))
-    waiter.resolve(message)
+  const take = (id: string | undefined) => {
+    const waiter = id === undefined ? undefined : pending.get(id)
+    pending = new Map([...pending].filter(([key]) => key !== id))
+    return waiter
   }
 
-  const storeSaved = (message: Extract<AdapterMessage, { type: 'saved' }>): SavedSprite => {
+  const report = (message: string): void => {
+    errorListeners.forEach((listener) => {
+      listener(message)
+    })
+  }
+
+  const storeSaved = (
+    message: Extract<PixelPalMessage, { type: 'pixel-pal:saved' }>,
+  ): SavedSprite => {
     if (currentBase === null) throw new Error('Nothing is open in the sprite editor')
-    files.write(`${currentBase}.png`, dataUrlToPng(message.png))
+    files.write(`${currentBase}.png`, message.png)
     files.write(`${currentBase}.piskel`, message.piskel)
     return {
       base: currentBase,
@@ -137,12 +131,12 @@ export const createPiskelBridge = ({
   const onMessage = (event: Event): void => {
     const message = event as MessageEvent<unknown>
     if (message.origin !== origin || message.source !== target()) return
-    const parsed = AdapterMessageSchema.safeParse(message.data)
+    const parsed = PixelPalMessageSchema.safeParse(message.data)
     if (!parsed.success) return
     const data = parsed.data
 
     switch (data.type) {
-      case 'ready': {
+      case 'pixel-pal:ready': {
         ready = true
         readyListeners.forEach((listener) => {
           listener()
@@ -152,31 +146,27 @@ export const createPiskelBridge = ({
         if (waiting) send(waiting)
         return
       }
-      case 'opened':
-        settle(data.requestId, data)
+      case 'pixel-pal:opened':
+        take(data.id)?.resolve(data)
         return
-      case 'saved': {
+      case 'pixel-pal:saved': {
+        const waiter = take(data.id)
         try {
           const sprite = storeSaved(data)
           savedListeners.forEach((listener) => {
             listener(sprite)
           })
-          settle(data.requestId, data)
+          waiter?.resolve(data)
         } catch (error) {
-          errorListeners.forEach((listener) => {
-            listener(error instanceof Error ? error.message : String(error))
-          })
+          const failure = error instanceof Error ? error : new Error(String(error))
+          report(failure.message)
+          waiter?.reject(failure)
         }
         return
       }
-      case 'error':
-        errorListeners.forEach((listener) => {
-          listener(data.message)
-        })
-        pending.forEach((waiter) => {
-          waiter.reject(new Error(data.message))
-        })
-        pending = new Map()
+      case 'pixel-pal:error':
+        report(data.message)
+        take(data.id)?.reject(new Error(data.message))
         return
     }
   }
@@ -208,17 +198,14 @@ export const createPiskelBridge = ({
     isReady: () => ready,
     open: async (assetPath) => {
       const { name, piskel } = await documentFor(assetPath)
+      await request((id) => ({ type: 'pixel-pal:open', id, name, piskel }))
+      // Only now, so a save that was already on its way still goes to the file it belongs to.
       currentBase = baseOf(assetPath)
-      await request((requestId) => ({ source: HOST_SOURCE, type: 'open', requestId, name, piskel }))
     },
     save: async () => {
-      const answer = await request((requestId) => ({
-        source: HOST_SOURCE,
-        type: 'requestSave',
-        requestId,
-      }))
-      if (answer.type !== 'saved' || currentBase === null)
-        throw new Error('Piskel did not return a document')
+      const answer = await request((id) => ({ type: 'pixel-pal:save', id }))
+      if (answer.type !== 'pixel-pal:saved' || currentBase === null)
+        throw new Error('Pixel Pal did not return a document')
       return {
         base: currentBase,
         width: answer.width,

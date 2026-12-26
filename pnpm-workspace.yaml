@@ -2,3 +2,5 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: false
+minimumReleaseAgeExclude:
+  - pixel-pal@0.0.3

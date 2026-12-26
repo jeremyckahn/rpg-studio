@@ -1,25 +1,47 @@
 import { type Page } from '@playwright/test'
+import { decodePng } from '@rpgstudio/core'
 
+import { downloadZip } from '../support/downloads.ts'
 import { solidPng } from '../support/files.ts'
 import { expect, test } from '../support/fixtures.ts'
+import { type Studio } from '../support/studio.ts'
 
 const browser = (page: Page) => page.getByRole('complementary', { name: 'Asset browser' })
-const piskel = (page: Page) => page.frameLocator('iframe[title="Piskel sprite editor"]')
+const pixelPal = (page: Page) => page.frameLocator('iframe[title="Pixel Pal sprite editor"]')
+/** Pixel Pal's canvas, once it shows a sprite of this size (it starts with a blank 32x32 one). */
+const drawing = (page: Page, width: number, height: number) =>
+  pixelPal(page).getByRole('img', { name: `Drawing canvas, ${width} by ${height} pixels` })
 const save = (page: Page) => page.getByRole('button', { name: 'Save to project' }).first()
 /** The panel's own result message (the editor's toast shares the alert role). */
 const saved = (page: Page) => page.getByRole('alert').filter({ hasText: /^Saved / })
 
-/** Opens the starter tileset in the sprite editor and waits for Piskel to be ready for input. */
+/** Opens the starter tileset in the sprite editor and waits for Pixel Pal to show it. */
 const openTileset = async (page: Page): Promise<void> => {
   await browser(page).getByRole('button', { name: 'basic.png' }).dblclick()
   await expect(page.getByRole('tab', { name: 'Sprite Editor' })).toHaveAttribute(
     'aria-selected',
     'true',
   )
-  await expect(piskel(page).locator('.drawing-canvas')).toBeVisible()
+  await expect(drawing(page, 128, 32)).toBeVisible()
   await expect(save(page)).toBeEnabled()
-  // Piskel starts with a blank sprite and swaps in ours a moment later; its size readout shows when.
-  await expect(piskel(page).getByText('[128x32]')).toBeVisible()
+}
+
+/** A file's bytes, read from a project download (the console API only lists assets). */
+const assetBytes = async (studio: Studio, path: string): Promise<Uint8Array> => {
+  const { entries } = await downloadZip(studio.page, () =>
+    studio.chooseMenuItem('File', /Download project/),
+  )
+  const bytes = entries[path]
+  if (!bytes) throw new Error(`${path} is not in the project`)
+  return bytes
+}
+
+const uploadAndOpen = async (page: Page, menuItem: string, name: string, buffer: Buffer) => {
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('menuitem', { name: menuItem }).click()
+  await (await chooser).setFiles([{ name, mimeType: 'image/png', buffer }])
+  await browser(page).getByRole('button', { name }).dblclick()
 }
 
 test.describe('sprite editor', () => {
@@ -32,11 +54,14 @@ test.describe('sprite editor', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'did not respond' })).toBeHidden()
   })
 
-  test('opens an asset in the embedded Piskel editor', async ({ page }) => {
+  test('opens an asset in the embedded Pixel Pal editor', async ({ page }) => {
     await openTileset(page)
     await expect(page.getByText('img/tilesets/basic.png', { exact: true })).toBeVisible()
-    // Piskel is running inside the iframe, with the tileset as its single 128x32 frame.
-    await expect(piskel(page).getByText('[128x32]')).toBeVisible()
+    // Pixel Pal is running inside the iframe, with the tileset as its single 128x32 frame.
+    await expect(pixelPal(page).getByRole('textbox', { name: 'Sprite name' })).toHaveValue('basic')
+    await expect(pixelPal(page).getByRole('button', { name: /^Frame \d/ })).toHaveCount(1)
+    // The project keeps the files, so Pixel Pal's own gallery is not offered.
+    await expect(pixelPal(page).getByText('My sprites…')).toHaveCount(0)
   })
 
   test('saves the PNG and the editable .piskel source back into the project', async ({
@@ -62,7 +87,7 @@ test.describe('sprite editor', () => {
     const pngSize = async (): Promise<number | undefined> =>
       (await studio.assets()).find((asset) => asset.path.endsWith('.png'))?.bytes
 
-    // Baseline: what Piskel writes for the untouched sprite, and how the map looks with it.
+    // Baseline: what Pixel Pal writes for the untouched sprite, and how the map looks with it.
     await openTileset(page)
     await save(page).click()
     await expect(saved(page)).toBeVisible()
@@ -71,20 +96,23 @@ test.describe('sprite editor', () => {
     const baselineSize = await pngSize()
     const baselineMap = await studio.canvasImage()
 
-    // Come back, paint one black pixel in the middle of the first (grass) tile, and save again.
+    // Come back, paint one dark pixel in the middle of the first (grass) tile, and save again.
     await page.getByRole('tab', { name: 'Sprite Editor' }).click()
-    await expect(piskel(page).locator('.drawing-canvas')).toBeVisible()
-    await expect(save(page)).toBeEnabled()
-    // Piskel is still laying itself out for a moment after its tab comes back, and a click then
-    // lands on nothing. Painting the same pixel again is harmless, so paint and save until the new
-    // pixel shows up in the PNG.
-    await expect(async () => {
-      await piskel(page)
-        .locator('.drawing-canvas')
-        .click({ position: { x: 40, y: 300 }, force: true })
-      await save(page).click()
-      await expect.poll(pngSize, { timeout: 3_000 }).not.toBe(baselineSize)
-    }).toPass({ timeout: 20_000 })
+    await expect(drawing(page, 128, 32)).toBeVisible()
+    const box = await drawing(page, 128, 32).boundingBox()
+    const fit = pixelPal(page).getByRole('button', { name: 'Fit to screen' })
+    const zoom = Number.parseInt((await fit.textContent()) ?? '', 10) / 100
+    // The sprite is centred: from its middle (64, 16) to the middle of the grass tile (8, 8).
+    await drawing(page, 128, 32).click({
+      position: {
+        x: (box?.width ?? 0) / 2 - 56 * zoom + 1,
+        y: (box?.height ?? 0) / 2 - 8 * zoom + 1,
+      },
+    })
+    await expect(pixelPal(page).getByRole('status').first()).toHaveText('Unsaved changes')
+    await save(page).click()
+    await expect.poll(pngSize).not.toBe(baselineSize)
+    await expect(pixelPal(page).getByRole('status').first()).toHaveText('Saved')
 
     // The map picks up the new pixels without a reload: texture caches are invalidated on save.
     await page.getByRole('tab', { name: 'Map' }).click()
@@ -104,19 +132,13 @@ test.describe('sprite editor', () => {
       'true',
     )
     await expect(page.getByText('img/tilesets/basic.piskel', { exact: true })).toBeVisible()
-    await expect(piskel(page).locator('.drawing-canvas')).toBeVisible()
+    await expect(drawing(page, 128, 32)).toBeVisible()
   })
 
   test('edits an uploaded character sheet', async ({ studio, page }) => {
-    await page.getByRole('button', { name: 'Add', exact: true }).click()
-    const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('menuitem', { name: 'Character sheet' }).click()
-    await (
-      await chooser
-    ).setFiles([{ name: 'hero.png', mimeType: 'image/png', buffer: solidPng(48, 64) }])
-    await browser(page).getByRole('button', { name: 'hero.png' }).dblclick()
+    await uploadAndOpen(page, 'Character sheet', 'hero.png', solidPng(48, 64))
     await expect(page.getByText('img/characters/hero.png', { exact: true })).toBeVisible()
-    await expect(piskel(page).getByText('[48x64]')).toBeVisible()
+    await expect(drawing(page, 48, 64)).toBeVisible()
     await expect(save(page)).toBeEnabled()
     await save(page).click()
     await expect(saved(page)).toContainText('Saved img/characters/hero.png (48×64)')
@@ -125,12 +147,89 @@ test.describe('sprite editor', () => {
     )
   })
 
-  test('the Save button Piskel adds inside its own window works too', async ({ studio, page }) => {
+  test('Ctrl+S inside Pixel Pal saves to the project', async ({ studio, page }) => {
     await openTileset(page)
-    await piskel(page).getByRole('button', { name: 'Save to project' }).click()
-    await expect
-      .poll(async () => (await studio.assets()).map((asset) => asset.path))
-      .toContain('img/tilesets/basic.piskel')
+    await drawing(page, 128, 32).click()
+    await page.keyboard.press('Control+s')
+    await expect(saved(page)).toBeVisible()
+    expect((await studio.assets()).map((asset) => asset.path)).toContain(
+      'img/tilesets/basic.piskel',
+    )
+  })
+
+  test('undo after drawing belongs to the sprite, not to the map', async ({ studio, page }) => {
+    await studio.pickTile(3)
+    await studio.clickCell({ x: 5, y: 5 })
+    expect(await studio.tileAt(5, 5)).toBe(3)
+    await openTileset(page)
+    await drawing(page, 128, 32).click()
+    const undo = pixelPal(page).getByRole('button', { name: 'Undo' })
+    await expect(undo).toBeEnabled()
+    await page.keyboard.press('Control+z')
+    await expect(undo).toBeDisabled()
+    expect(await studio.tileAt(5, 5)).toBe(3)
+  })
+
+  test('an untouched sprite is saved with exactly the same pixels', async ({ studio, page }) => {
+    const before = decodePng(await assetBytes(studio, 'img/tilesets/basic.png'))
+    await openTileset(page)
+    await save(page).click()
+    await expect(saved(page)).toBeVisible()
+    const after = decodePng(await assetBytes(studio, 'img/tilesets/basic.png'))
+    expect([after.width, after.height]).toEqual([128, 32])
+    expect(Buffer.from(after.data).equals(Buffer.from(before.data))).toBe(true)
+  })
+
+  test('hidden layers are left out of the PNG', async ({ studio, page }) => {
+    await uploadAndOpen(page, 'Character sheet', 'hero.png', solidPng(48, 64))
+    await expect(drawing(page, 48, 64)).toBeVisible()
+    const editor = pixelPal(page)
+    await editor.getByRole('button', { name: 'Add layer' }).click()
+    await editor.getByRole('button', { name: '#f4f4f4' }).click()
+    await editor.getByRole('button', { name: 'Fill', exact: true }).click()
+    await drawing(page, 48, 64).click()
+
+    /** Saves, and reads one pixel of the PNG that lands in the project. */
+    const savedPixel = async (): Promise<readonly number[]> => {
+      await save(page).click()
+      await expect(saved(page)).toBeVisible()
+      await saved(page).getByRole('button', { name: 'Close' }).click()
+      const image = decodePng(await assetBytes(studio, 'img/characters/hero.png'))
+      return [...image.data.slice(0, 4)]
+    }
+    expect(await savedPixel()).toEqual([0xf4, 0xf4, 0xf4, 255])
+    await editor.getByRole('button', { name: 'Hide Layer 2' }).click()
+    expect(await savedPixel()).toEqual([200, 40, 40, 255])
+  })
+
+  test('animation frames are laid out left to right in the PNG', async ({ studio, page }) => {
+    await uploadAndOpen(page, 'Character sheet', 'hero.png', solidPng(16, 16))
+    await expect(drawing(page, 16, 16)).toBeVisible()
+    await pixelPal(page).getByRole('button', { name: 'Add frame' }).click()
+    await save(page).click()
+    await expect(saved(page)).toContainText('Saved img/characters/hero.png (32×16)')
+    const image = decodePng(await assetBytes(studio, 'img/characters/hero.png'))
+    expect([image.width, image.height]).toEqual([32, 16])
+    expect([...image.data.slice(0, 4)]).toEqual([200, 40, 40, 255]) // the first frame, as uploaded
+    expect(image.data[16 * 4 + 3]).toBe(0) // the second one, still empty
+  })
+
+  test('refuses an image that is too large, and saving then changes no file', async ({
+    studio,
+    page,
+  }) => {
+    await openTileset(page)
+    await uploadAndOpen(page, 'Tileset', 'wide.png', solidPng(1040, 16))
+    const alert = page.getByRole('alert')
+    await expect(
+      alert.filter({ hasText: 'Sprites can be at most 1024 × 1024 pixels.' }),
+    ).toBeVisible()
+    const before = await studio.assets()
+
+    // Pixel Pal still shows the previous sprite; it must not be written over the large image.
+    await save(page).click()
+    await expect(alert.filter({ hasText: 'No file is open.' })).toBeVisible()
+    expect(await studio.assets()).toEqual(before)
   })
 
   test('keeps the editor when you switch workspaces and come back', async ({ page }) => {
@@ -138,6 +237,24 @@ test.describe('sprite editor', () => {
     await page.getByRole('tab', { name: 'Database' }).click()
     await page.getByRole('tab', { name: 'Sprite Editor' }).click()
     await expect(page.getByText('img/tilesets/basic.png', { exact: true })).toBeVisible()
-    await expect(piskel(page).locator('.drawing-canvas')).toBeVisible()
+    await expect(drawing(page, 128, 32)).toBeVisible()
+  })
+})
+
+test.describe('sprite editor on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true })
+
+  test('draws with a finger and saves', async ({ studio, page }) => {
+    await page.getByRole('button', { name: 'Assets' }).tap()
+    await page
+      .getByRole('complementary', { name: 'Assets sheet' })
+      .getByRole('button', { name: 'basic.png' })
+      .dblclick()
+    await expect(drawing(page, 128, 32)).toBeVisible()
+    const before = await studio.assets()
+    await drawing(page, 128, 32).tap()
+    await save(page).tap()
+    await expect(saved(page)).toBeVisible()
+    expect(await studio.assets()).not.toEqual(before)
   })
 })

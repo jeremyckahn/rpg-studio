@@ -34,7 +34,7 @@ src/components/               MasterLayout, MenuBar, AssetBrowser, MapEditorWork
                               MapCanvas, CompanionDialog, services.tsx (context + typed hooks), useLayoutMode, useAssetUrl,
                               database/{DatabaseEditor, schemaColumns, records}
 src/canvas/                   mapScene (Pixi), geometry (pure), tools (paint controller), gestures (touch reducer)
-src/piskel/                   protocol, bridge, PiskelEditorPanel, textureInvalidation
+src/pixelPal/                 protocol, bridge, PixelPalPanel, textureInvalidation
 src/export/                   packager (pure; findGameProblems is shared with the preview), zip, archive, engineFiles (+ download helper)
 src/preview/                  the Play tab: previewController (run state, live reload), previewControls / previewReload /
                               previewStart / previewAssets / previewInfo (pure), previewHost (editor wiring), previewHub,
@@ -42,8 +42,8 @@ src/preview/                  the Play tab: previewController (run state, live r
 src/bridge/                   companionClient, handler, queries, global (window.RPGStudio)
 src/pwa/register.ts           service worker registration and update flow (production only)
 src/links.ts                  USER_GUIDE_URL and the user-guide pages the app links to (docs/user-guide: see root AGENTS.md)
-scripts/                      vendor-piskel.ts, piskel-adapter.ts, generate-icons.ts, enginePlayerPlugin.ts
-public/                       icons/ (generated), piskel/ (vendored; see its AGENTS.md)
+scripts/                      generate-icons.ts, enginePlayerPlugin.ts, pixelPalPlugin.ts
+public/                       icons/ (generated)
 vite.config.ts                library build;  vite.app.config.ts  the PWA app build (dev/build:app/preview)
 test/                         see docs/testing.md; render.tsx (RTL harness), e2e/companion.e2e.test.ts
 ```
@@ -55,7 +55,7 @@ test/                         see docs/testing.md; render.tsx (RTL harness), e2e
 - `selectIsDirty` compares `project.revision` with `editorUi.savedRevision`; snapshots carry their revision.
 - `session.save` writes only changed files; `exportGame` refuses broken games (`ExportError`).
 - `MapScene` rebuilds a layer only when its object reference, the tileset texture or the map width changed.
-- The Piskel bridge accepts a message only if `origin` matches and `source` is the iframe's window, after Zod parsing.
+- The Pixel Pal bridge accepts a message only if `origin` matches and `source` is the iframe's window, after Zod parsing.
 - The bridge handler validates with `ProjectActionSchema`, dry-runs on a copy, applies batches atomically, and gives each
   request one history group.
 - Two layouts: desktop docks and a compact bottom sheet (`useLayoutMode`). New UI must work in both; test the compact one with `mockViewport`. Touch input on the map goes through the pure `canvas/gestures.ts`.
@@ -82,7 +82,7 @@ test/                         see docs/testing.md; render.tsx (RTL harness), e2e
 
 - `pnpm dev` needs the engine player built (the root script does it; `pnpm --filter @rpgstudio/editor dev` alone will 404
   `/engine/player.js` on export until you build the engine).
-- After regenerating `public/piskel`, restart the Vite dev server.
+- After updating the `pixel-pal` package, restart the Vite dev server.
 - `findBy*` in component tests may return a stale element; wait for the new value.
 - DataGrid rendering is layout-dependent; its behaviour is covered by testing the pure functions behind it.
 - The default new project starts with a status message ("Created …"); `session.newProject()` is called in `main.tsx` before render.

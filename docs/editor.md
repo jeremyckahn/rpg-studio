@@ -1,6 +1,6 @@
 # Editor (`@rpgstudio/editor`)
 
-A React 19 + MUI app around a Redux Toolkit store, a PixiJS map canvas, an embedded Piskel
+A React 19 + MUI app around a Redux Toolkit store, a PixiJS map canvas, an embedded Pixel Pal
 sprite editor, an in-browser game exporter and a companion bridge for AI agents. It builds
 as an installable PWA (`pnpm build:app`) and also as a small library
 (`src/index.ts`, React-free) for plugin authors and tools.
@@ -15,13 +15,13 @@ src/project/            AssetStore, file systems, persistence, session, textures
 src/plugins/            plugin host (capabilities), panel registry, core plugins
 src/components/         layout (desktop docks and compact sheet), menu bar, asset browser, map panels, database editor
 src/canvas/             map scene (Pixi), geometry, paint tools, touch gestures
-src/piskel/             Piskel bridge, protocol, texture invalidation, panel
+src/pixelPal/           Pixel Pal bridge, protocol, texture invalidation, panel
 src/export/             packager, zip helpers, project archive, engine file loader
 src/preview/            the Play tab: controller, pure helpers, editor wiring, panel
 src/bridge/             companion client, request handler, queries, window.RPGStudio
 src/pwa/register.ts     service worker registration and the update flow (production only)
-scripts/                piskel vendoring + adapter, icon generator, engine-player Vite plugin
-public/                 icons and the vendored Piskel build
+scripts/                icon generator, engine-player and Pixel Pal Vite plugins
+public/                 icons
 ```
 
 ## 2. The store (`src/store/`)
@@ -174,7 +174,7 @@ The first-party panels (`plugins/corePlugins.ts`):
 | `rpgstudio.map-editor`   | workspace `Map` (toolbar + `MapCanvas`), left `Tools` (maps, layers, tileset palette), right `Properties` (map, game start, events JSON) |
 | `rpgstudio.preview`      | workspace `Play` (`order: 15`, capabilities `ui` and `files:read`): the game, running in the editor (see "Play tab" below)               |
 | `rpgstudio.database`     | workspace `Database` (`DatabaseEditor`)                                                                                                  |
-| `rpgstudio.pixel-editor` | workspace `Sprite Editor` (`createPiskelEditorPanel({ read: ctx.readFiles, write: ctx.writeFiles })`)                                    |
+| `rpgstudio.pixel-editor` | workspace `Sprite Editor` (`createPixelPalPanel({ read: ctx.readFiles, write: ctx.writeFiles })`)                                        |
 
 Patterns to follow:
 
@@ -277,29 +277,31 @@ host provides, beyond core's `events`/`schemas`/`log`:
 
 See [plugins.md](plugins.md) for the full contract and an example.
 
-## 6. Piskel
+## 6. Pixel Pal
 
-Layout: `public/piskel/` (vendored build; do not edit), `scripts/vendor-piskel.ts` (regenerates
-it), `scripts/piskel-adapter.ts` (runs inside Piskel), `src/piskel/{protocol,bridge,
-PiskelEditorPanel,textureInvalidation}.ts`.
+Layout: the `pixel-pal` npm package (a prebuilt page), `scripts/pixelPalPlugin.ts` (serves it in dev
+and emits it in builds, under `pixel-pal/`), `src/pixelPal/{protocol,bridge,PixelPalPanel,textureInvalidation}`.
 
 Flow: the asset browser dispatches `assetOpened(path)` (png/piskel) → the panel's bridge `open`s it:
 it sends the existing `<base>.piskel` if present (layers/frames intact) or builds one from the PNG
-(`decodeImageInBrowser`, then `serializePiskel`). Saving (toolbar button, or the button Piskel's
-adapter adds inside its own window) returns `{ piskel, png, width, height, frames }`; the bridge
+(`decodeImageInBrowser`, then `serializePiskel`). Saving (toolbar button, or Ctrl+S inside Pixel Pal)
+returns `{ piskel, png, width, height, frames }`; the bridge
 writes `<base>.png` and `<base>.piskel` through `ctx.writeFiles`, the AssetStore emits
 `changed`, `connectTextureInvalidation` resets the texture cache, and the map canvas redraws.
 
-Security: the bridge ignores any message whose `origin` is not the editor's own or whose `source`
-is not the iframe's window; every message is parsed with `AdapterMessageSchema` first (PNG
-payloads must be `data:image/png;base64,…`). If the iframe does not say `ready` within 8 s the
-panel tells the user to run `piskel:vendor`.
+A save goes to the last file that finished opening. Pixel Pal refuses to save after a failed `open`,
+so one sprite cannot be written over another.
 
-Regenerating: `pnpm --filter @rpgstudio/editor piskel:vendor` clones the pinned commit
-(`COMMIT` in the script; it refuses to build anything else), builds with Piskel's Grunt
-toolchain, copies only what is needed, renames bundles to drop the build date, injects the
-adapter before the **last** `</body>` (earlier ones are inside HTML template strings), adds
-`LICENSE` and `NOTICE.md`. Restart the Vite dev server afterwards.
+Security: the bridge ignores any message whose `origin` is not the editor's own or whose `source`
+is not the iframe's window; every message is parsed with `PixelPalMessageSchema` first (the PNG
+must start with a PNG signature). If the iframe does not say `pixel-pal:ready` within 8 s the
+panel says so.
+
+The page is opened as `index.html?embed`, which turns on Pixel Pal's embedded mode: no gallery,
+autosave or service worker of its own. The protocol is documented under "Embedding" in its README. To update it:
+`pnpm --filter @rpgstudio/editor add -E pixel-pal@<version>`, restart the dev server, and run the
+`sprite-editor` and `pwa` end-to-end tests. pnpm holds back packages published in the last day; adding a newer one records
+it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
 
 ## 7. Export
 
@@ -329,7 +331,7 @@ them; `CompanionDialog` is the UI. Protocol and security: [companion-protocol.md
 `vite.app.config.ts`: `base: './'`; `enginePlayer()` serves `/engine/player.js` in dev from
 `../engine/dist-player` and emits it into the build (it errors if the engine is not built);
 `VitePWA` (generateSW, `registerType: 'prompt'`) precaches ~4.3 MB, `navigateFallback: index.html`
-with `/piskel/` denied. **Updates are never applied silently**: reloading would discard unsaved work. When
+with `/pixel-pal/` denied. **Updates are never applied silently**: reloading would discard unsaved work. When
 the new service worker has downloaded, `createAppUpdater` (`pwa/register.ts`) calls `onUpdateReady`, which sets
 `editorUi.updateAvailable`; `UpdateNotice` in `MasterLayout` shows "A new version is ready" with **Reload**
 (`services.updater.apply()` → `updateSW(true)`) and **Later**, and warns about unsaved changes (the button

@@ -89,7 +89,7 @@ An action is how _anything_ edits a project (UI, plugins, console, AI). It must 
 2. Register it in `editor/src/plugins/corePlugins.ts` inside a plugin's `initialize` with `ctx.ui.registerPanel`
    (`location: 'workspace' | 'left' | 'right' | 'bottom'`, optional `order` and `when`). Declare the capabilities it uses
    in that plugin's manifest; if the panel needs the file system, create it with `ctx.readFiles`/`ctx.writeFiles`
-   (see `createPiskelEditorPanel`) instead of importing the AssetStore.
+   (see `createPixelPalPanel`) instead of importing the AssetStore.
 3. Test with `renderInApp` from `editor/test/render.tsx` (stub any panel that needs WebGL).
 
 For third-party plugins see [plugins.md](plugins.md).

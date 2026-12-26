@@ -171,7 +171,7 @@ test.describe('exported game', () => {
     expect(asked).toEqual(
       expect.arrayContaining(['/game.json', '/project.json', '/engine/player.js']),
     )
-    expect(asked.some((path) => /piskel|editor/i.test(path))).toBe(false)
+    expect(asked.some((path) => /editor|piskel|pixel-pal/i.test(path))).toBe(false)
   })
 
   test('has no console errors while playing', async ({ page, demoGame }) => {

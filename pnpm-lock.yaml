@@ -278,6 +278,9 @@ importers:
       immer:
         specifier: ^11.1.21
         version: 11.1.21
+      pixel-pal:
+        specifier: 0.0.3
+        version: 0.0.3
       pixi.js:
         specifier: ^8.22.0
         version: 8.22.0
@@ -2873,6 +2876,10 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  pixel-pal@0.0.3:
+    resolution: {integrity: sha512-4ymt0E1DFskRPN+F9lU7gJeBcSWSkI39/K2Tvtqp7X76bGqHPMlXzR/Xdjpecv5+BIIgr5GghYV5+fPZLbG5Rg==}
+    engines: {node: '>=22.18'}
 
   pixi.js@8.22.0:
     resolution: {integrity: sha512-QbTANHMZ751MIjLiLSUSM8a7LNMWwMIf0KbRCqlW+SPS9hNLfSVS+cl1O2SEp9g1K/wyLzj/OJHv+1TUfiPr/w==}
@@ -6122,6 +6129,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  pixel-pal@0.0.3: {}
 
   pixi.js@8.22.0:
     dependencies:

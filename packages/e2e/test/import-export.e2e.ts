@@ -155,7 +155,7 @@ test.describe('export game (.zip)', () => {
     const zip = await downloadZip(page, () => studio.chooseMenuItem('File', /Export game/))
     const html = zip.text('index.html')
     expect(html).toContain("import { startPlayer } from './engine/player.js'")
-    expect(html).not.toMatch(/editor|piskel/i)
+    expect(html).not.toMatch(/editor|piskel|pixel-pal/i)
     expect(zip.text('engine/player.js').length).toBeGreaterThan(100_000)
   })
 

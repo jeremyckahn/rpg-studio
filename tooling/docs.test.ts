@@ -29,8 +29,6 @@ const SKIPPED_DIRECTORIES = new Set([
   'test-results',
   'playwright-report',
 ])
-/** Markdown that is third-party or generated, not ours to police. */
-const SKIPPED_FILES = new Set(['packages/editor/public/piskel/NOTICE.md'])
 
 const markdownFiles = (directory: string): string[] =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -40,7 +38,7 @@ const markdownFiles = (directory: string): string[] =>
         ? []
         : markdownFiles(path)
     }
-    return entry.name.endsWith('.md') && !SKIPPED_FILES.has(relative(root, path)) ? [path] : []
+    return entry.name.endsWith('.md') ? [path] : []
   })
 
 const files = markdownFiles(root).map((path) => ({
@@ -140,11 +138,9 @@ describe('package maps', () => {
 
   it('gives every package, and tooling, its own AGENTS.md', () => {
     expect(packageDirectories.length).toBeGreaterThanOrEqual(4)
-    const missing = [
-      ...packageDirectories.map((name) => `packages/${name}`),
-      'tooling',
-      'packages/editor/public/piskel',
-    ].filter((directory) => !existsSync(join(root, directory, 'AGENTS.md')))
+    const missing = [...packageDirectories.map((name) => `packages/${name}`), 'tooling'].filter(
+      (directory) => !existsSync(join(root, directory, 'AGENTS.md')),
+    )
     expect(missing).toEqual([])
   })
 

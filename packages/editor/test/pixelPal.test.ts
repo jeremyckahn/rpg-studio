@@ -6,18 +6,12 @@ import {
   encodePng,
   matricesToPiskel,
   parsePiskel,
-  pngToDataUrl,
 } from '@rpgstudio/core'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createPiskelBridge, decodeImageWithCore } from '../src/piskel/bridge'
-import {
-  ADAPTER_SOURCE,
-  AdapterMessageSchema,
-  HOST_SOURCE,
-  HostMessageSchema,
-} from '../src/piskel/protocol'
-import { connectTextureInvalidation } from '../src/piskel/textureInvalidation'
+import { createPixelPalBridge, decodeImageWithCore } from '../src/pixelPal/bridge'
+import { HostMessageSchema, PixelPalMessageSchema } from '../src/pixelPal/protocol'
+import { connectTextureInvalidation } from '../src/pixelPal/textureInvalidation'
 import { createAssetStore } from '../src/project/assetStore'
 import { recorder } from './helpers'
 
@@ -41,7 +35,7 @@ const setup = (files: Record<string, string | Uint8Array> = {}) => {
     },
   } as unknown as Window
   const listeners = new EventTarget()
-  const bridge = createPiskelBridge({
+  const bridge = createPixelPalBridge({
     target: () => frame,
     origin: ORIGIN,
     files: {
@@ -61,8 +55,8 @@ const setup = (files: Record<string, string | Uint8Array> = {}) => {
     },
     decodeImage: decodeImageWithCore,
   })
-  /** Delivers a message as if it came from the Piskel iframe. */
-  const fromPiskel = (
+  /** Delivers a message as if it came from the Pixel Pal iframe. */
+  const fromPixelPal = (
     data: unknown,
     overrides: { origin?: string; source?: unknown } = {},
   ): void => {
@@ -74,67 +68,61 @@ const setup = (files: Record<string, string | Uint8Array> = {}) => {
     listeners.dispatchEvent(event)
   }
   const ready = (): void => {
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'ready' })
+    fromPixelPal({ type: 'pixel-pal:ready' })
   }
-  return { assets, bridge, posted, fromPiskel, ready }
+  return { assets, bridge, posted, fromPixelPal, ready }
 }
 
-const savedMessage = (png: Uint8Array, piskel = '{"modelVersion":2}', requestId?: string) => ({
-  source: ADAPTER_SOURCE,
-  type: 'saved',
-  ...(requestId ? { requestId } : {}),
+const savedMessage = (png: Uint8Array, piskel = '{"modelVersion":2}', id?: string) => ({
+  type: 'pixel-pal:saved',
+  ...(id ? { id } : {}),
   piskel,
-  png: pngToDataUrl(png),
+  png,
   width: 2,
   height: 2,
   frames: 1,
 })
 
-describe('piskel protocol', () => {
+describe('pixel pal protocol', () => {
   it('accepts well-formed messages in both directions', () => {
     expect(
       HostMessageSchema.safeParse({
-        source: HOST_SOURCE,
-        type: 'open',
-        requestId: 'a',
+        type: 'pixel-pal:open',
+        id: 'a',
         name: 'x',
         piskel: '{}',
       }).success,
     ).toBe(true)
-    expect(AdapterMessageSchema.safeParse({ source: ADAPTER_SOURCE, type: 'ready' }).success).toBe(
-      true,
-    )
-    expect(AdapterMessageSchema.safeParse(savedMessage(createDefaultTilesetPng())).success).toBe(
+    expect(PixelPalMessageSchema.safeParse({ type: 'pixel-pal:ready' }).success).toBe(true)
+    expect(PixelPalMessageSchema.safeParse(savedMessage(createDefaultTilesetPng())).success).toBe(
       true,
     )
   })
 
   it('rejects messages from other sources, unknown types, extra fields and non-PNG data', () => {
-    expect(AdapterMessageSchema.safeParse({ source: 'someone-else', type: 'ready' }).success).toBe(
+    expect(PixelPalMessageSchema.safeParse({ type: 'someone-else:ready' }).success).toBe(false)
+    expect(PixelPalMessageSchema.safeParse({ type: 'pixel-pal:eval', code: '1' }).success).toBe(
       false,
     )
-    expect(
-      AdapterMessageSchema.safeParse({ source: ADAPTER_SOURCE, type: 'eval', code: '1' }).success,
-    ).toBe(false)
-    expect(
-      AdapterMessageSchema.safeParse({ source: ADAPTER_SOURCE, type: 'ready', extra: 1 }).success,
-    ).toBe(false)
+    expect(PixelPalMessageSchema.safeParse({ type: 'pixel-pal:ready', extra: 1 }).success).toBe(
+      false,
+    )
     const notPng = {
       ...savedMessage(createDefaultTilesetPng()),
-      png: 'data:text/html;base64,PHNjcmlwdD4=',
+      png: new TextEncoder().encode('<script>alert(1)</script>'),
     }
-    expect(AdapterMessageSchema.safeParse(notPng).success).toBe(false)
+    expect(PixelPalMessageSchema.safeParse(notPng).success).toBe(false)
     expect(
-      AdapterMessageSchema.safeParse({ ...savedMessage(createDefaultTilesetPng()), width: 0 })
+      PixelPalMessageSchema.safeParse({ ...savedMessage(createDefaultTilesetPng()), width: 0 })
         .success,
     ).toBe(false)
   })
 })
 
-describe('piskel bridge', () => {
-  it('queues the open request until Piskel says it is ready, then sends the .piskel document', async () => {
+describe('pixel pal bridge', () => {
+  it('queues the open request until Pixel Pal says it is ready, then sends the .piskel document', async () => {
     const png = encodePng(pixel(10, 20, 30))
-    const { bridge, posted, ready, fromPiskel } = setup({ 'img/characters/hero.png': png })
+    const { bridge, posted, ready, fromPixelPal } = setup({ 'img/characters/hero.png': png })
     const opening = bridge.open('img/characters/hero.png')
     await vi.waitFor(() => {
       expect(bridge.isReady()).toBe(false)
@@ -146,12 +134,12 @@ describe('piskel bridge', () => {
       expect(posted.values).toHaveLength(1)
     })
     const message = HostMessageSchema.parse(posted.values[0])
-    expect(message).toMatchObject({ type: 'open', name: 'hero' })
-    const document = parsePiskel(message.type === 'open' ? message.piskel : '')
+    expect(message).toMatchObject({ type: 'pixel-pal:open', name: 'hero' })
+    const document = parsePiskel(message.type === 'pixel-pal:open' ? message.piskel : '')
     expect(document).toMatchObject({ name: 'hero', width: 2, height: 2 })
     expect([...(document.frames[0]?.data ?? [])]).toEqual([...pixel(10, 20, 30).data])
 
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'opened', requestId: message.requestId })
+    fromPixelPal({ type: 'pixel-pal:opened', id: message.id })
     await expect(opening).resolves.toBeUndefined()
   })
 
@@ -164,7 +152,7 @@ describe('piskel bridge', () => {
       ],
       6,
     )
-    const { bridge, posted, ready, fromPiskel } = setup({
+    const { bridge, posted, ready, fromPixelPal } = setup({
       'img/characters/walk.png': encodePng(pixel(0, 0, 0)),
       'img/characters/walk.piskel': piskel,
     })
@@ -174,8 +162,8 @@ describe('piskel bridge', () => {
       expect(posted.values).toHaveLength(1)
     })
     const message = HostMessageSchema.parse(posted.values[0])
-    expect(message.type === 'open' && message.piskel).toBe(piskel)
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'opened', requestId: message.requestId })
+    expect(message.type === 'pixel-pal:open' && message.piskel).toBe(piskel)
+    fromPixelPal({ type: 'pixel-pal:opened', id: message.id })
     await opening
   })
 
@@ -183,13 +171,13 @@ describe('piskel bridge', () => {
     const piskel = matricesToPiskel('x', [
       { palette: ['#ffffff'], width: 1, height: 1, pixels: [0] },
     ])
-    const { bridge, posted, ready, fromPiskel } = setup({ 'img/a/x.piskel': piskel })
+    const { bridge, posted, ready, fromPixelPal } = setup({ 'img/a/x.piskel': piskel })
     ready()
     const opening = bridge.open('img/a/x.piskel')
     await vi.waitFor(() => {
       expect(posted.values).toHaveLength(1)
     })
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'opened' }) // an answer without an id settles the oldest request
+    fromPixelPal({ type: 'pixel-pal:opened', id: 'req-1' })
     await opening
   })
 
@@ -202,7 +190,7 @@ describe('piskel bridge', () => {
 
   it('writes the saved PNG and .piskel into the project and reports what it saved', async () => {
     const original = encodePng(pixel(1, 2, 3))
-    const { bridge, assets, posted, ready, fromPiskel } = setup({
+    const { bridge, assets, posted, ready, fromPixelPal } = setup({
       'img/characters/hero.png': original,
     })
     ready()
@@ -210,7 +198,7 @@ describe('piskel bridge', () => {
     await vi.waitFor(() => {
       expect(posted.values).toHaveLength(1)
     })
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'opened' })
+    fromPixelPal({ type: 'pixel-pal:opened', id: 'req-1' })
     await opening
 
     const saved = recorder<unknown>()
@@ -220,10 +208,10 @@ describe('piskel bridge', () => {
       expect(posted.values).toHaveLength(2)
     })
     const request = HostMessageSchema.parse(posted.values[1])
-    expect(request.type).toBe('requestSave')
+    expect(request.type).toBe('pixel-pal:save')
 
     const edited = encodePng(pixel(200, 100, 50))
-    fromPiskel(savedMessage(edited, '{"modelVersion":2,"edited":true}', request.requestId))
+    fromPixelPal(savedMessage(edited, '{"modelVersion":2,"edited":true}', request.id))
     await expect(saving).resolves.toEqual({
       base: 'img/characters/hero',
       width: 2,
@@ -237,8 +225,8 @@ describe('piskel bridge', () => {
     expect(saved.values).toEqual([{ base: 'img/characters/hero', width: 2, height: 2, frames: 1 }])
   })
 
-  it('handles saves started from Piskel’s own button, which carry no request id', async () => {
-    const { bridge, assets, posted, ready, fromPiskel } = setup({
+  it('handles saves started with Ctrl+S inside Pixel Pal, which carry no request id', async () => {
+    const { bridge, assets, posted, ready, fromPixelPal } = setup({
       'img/a/s.png': encodePng(pixel(1, 1, 1)),
     })
     ready()
@@ -246,17 +234,17 @@ describe('piskel bridge', () => {
     await vi.waitFor(() => {
       expect(posted.values).toHaveLength(1)
     })
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'opened' })
+    fromPixelPal({ type: 'pixel-pal:opened', id: 'req-1' })
     await opening
     const saved = recorder<unknown>()
     bridge.onSaved(saved.record)
-    fromPiskel(savedMessage(encodePng(pixel(9, 9, 9))))
+    fromPixelPal(savedMessage(encodePng(pixel(9, 9, 9))))
     expect(saved.values).toHaveLength(1)
     expect(assets.has('img/a/s.piskel')).toBe(true)
   })
 
   it('ignores messages from the wrong origin, the wrong window, or in the wrong shape', () => {
-    const { bridge, assets, posted, fromPiskel } = setup({
+    const { bridge, assets, posted, fromPixelPal } = setup({
       'img/a/s.png': encodePng(pixel(1, 1, 1)),
     })
     const errors = recorder<string>()
@@ -264,24 +252,24 @@ describe('piskel bridge', () => {
     const readyListener = vi.fn()
     bridge.onReady(readyListener)
 
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'ready' }, { origin: 'https://evil.example' })
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'ready' }, { source: {} })
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'ready', extra: true })
-    fromPiskel('ready')
-    fromPiskel(null)
+    fromPixelPal({ type: 'pixel-pal:ready' }, { origin: 'https://evil.example' })
+    fromPixelPal({ type: 'pixel-pal:ready' }, { source: {} })
+    fromPixelPal({ type: 'pixel-pal:ready', extra: true })
+    fromPixelPal('ready')
+    fromPixelPal(null)
     expect(readyListener).not.toHaveBeenCalled()
     expect(bridge.isReady()).toBe(false)
 
     // Even a perfectly shaped save is refused from an untrusted sender, so it cannot write files.
-    fromPiskel(savedMessage(encodePng(pixel(5, 5, 5))), { origin: 'https://evil.example' })
-    fromPiskel(savedMessage(encodePng(pixel(5, 5, 5))), { source: {} })
+    fromPixelPal(savedMessage(encodePng(pixel(5, 5, 5))), { origin: 'https://evil.example' })
+    fromPixelPal(savedMessage(encodePng(pixel(5, 5, 5))), { source: {} })
     expect(assets.list()).toEqual(['img/a/s.png'])
     expect(posted.values).toEqual([])
     expect(errors.values).toEqual([])
   })
 
-  it('reports an error from Piskel and rejects the pending request', async () => {
-    const { bridge, ready, fromPiskel, posted } = setup({
+  it('reports an error from Pixel Pal and rejects the pending request', async () => {
+    const { bridge, ready, fromPixelPal, posted } = setup({
       'img/a/s.png': encodePng(pixel(1, 1, 1)),
     })
     ready()
@@ -291,22 +279,22 @@ describe('piskel bridge', () => {
     await vi.waitFor(() => {
       expect(posted.values).toHaveLength(1)
     })
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'error', message: 'Cannot open the document' })
+    fromPixelPal({ type: 'pixel-pal:error', id: 'req-1', message: 'Cannot open the document' })
     await expect(opening).rejects.toThrow('Cannot open the document')
     expect(errors.values).toEqual(['Cannot open the document'])
   })
 
   it('refuses to store a save when nothing is open', () => {
-    const { bridge, assets, fromPiskel } = setup()
+    const { bridge, assets, fromPixelPal } = setup()
     const errors = recorder<string>()
     bridge.onError(errors.record)
-    fromPiskel(savedMessage(encodePng(pixel(1, 1, 1))))
+    fromPixelPal(savedMessage(encodePng(pixel(1, 1, 1))))
     expect(errors.values).toEqual(['Nothing is open in the sprite editor'])
     expect(assets.list()).toEqual([])
   })
 
   it('stops listening and rejects pending work when disposed', async () => {
-    const { bridge, ready, fromPiskel, posted } = setup({
+    const { bridge, ready, fromPixelPal, posted } = setup({
       'img/a/s.png': encodePng(pixel(1, 1, 1)),
     })
     ready()
@@ -318,7 +306,7 @@ describe('piskel bridge', () => {
     await expect(opening).rejects.toThrow(/closed/)
     const listener = vi.fn()
     bridge.onError(listener)
-    fromPiskel({ source: ADAPTER_SOURCE, type: 'error', message: 'late' })
+    fromPixelPal({ type: 'pixel-pal:error', message: 'late' })
     expect(listener).not.toHaveBeenCalled()
   })
 })
@@ -328,7 +316,7 @@ describe('live texture hot-reloading', () => {
     const assets = createAssetStore()
     const invalidate = vi.fn()
     const stop = connectTextureInvalidation(assets, invalidate)
-    assets.write('img/characters/hero.png', 'a') // a sprite saved from Piskel
+    assets.write('img/characters/hero.png', 'a') // a sprite saved from Pixel Pal
     expect(invalidate).toHaveBeenCalledTimes(1)
     assets.write('img/characters/hero.png', 'b')
     assets.remove('img/characters/hero.png')

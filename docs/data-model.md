@@ -179,7 +179,7 @@ trigger}`. See [engine.md](engine.md).
 height (≤ 512), pixels: int[] }`, row-major indices, every index within the palette.
 - `matrixToRgba`, `composeSpriteSheet(frames, columns)`, `encodePng` / `decodePng`
   (8-bit RGB/RGBA, non-interlaced; all filters on decode), data-URL helpers.
-- `serializePiskel` / `parsePiskel` / `matricesToPiskel`: Piskel's `.piskel` JSON (layers are
+- `serializePiskel` / `parsePiskel` / `matricesToPiskel`: the `.piskel` JSON Pixel Pal and Piskel share (layers are
   JSON strings; frames are a PNG strip with a column `layout`).
 - `createDefaultTilesetPng()` generates `img/tilesets/basic.png`, 8×2 tiles of 16 px, with
   metadata `DEFAULT_TILES` (ids 1–16: Grass, Dirt, Water, Sand, Stone floor, Wall, Tree,

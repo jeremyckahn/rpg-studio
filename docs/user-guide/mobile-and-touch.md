@@ -32,7 +32,8 @@ A stroke only begins after your finger has moved a short distance, so putting do
 - Use **Play from here** (the play-button tool) and tap a tile to test from exactly there ([Playing Your Game in the Editor](playtesting.md#play-from-a-tile)).
 - Use the **Tools** section for maps, layers and the tileset; collapse it while you paint big areas.
 - Undo and Redo are in the top bar. There is no Ctrl+Z on a phone, so use ↶.
-- The **Sprite Editor** (Piskel) and the **Database** table were designed for a mouse. They work, but are the least comfortable on a phone; a tablet or desktop is better for pixel art.
+- The **Sprite Editor** (Pixel Pal) is built for touch: draw with a finger or stylus, pinch to zoom, tap with two fingers to undo and three to redo. Turn off **Draw with finger** in its menu to draw only with a stylus.
+- The **Database** table was designed for a mouse. It works, but is the least comfortable part on a phone.
 - Saving to a folder is generally not available in phone browsers. Use **File ▸ Download project (.zip)** regularly, and **Import project (.zip)…** to continue.
 
 ## Playing games on a phone

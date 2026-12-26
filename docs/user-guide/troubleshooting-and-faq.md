@@ -38,11 +38,11 @@ The map's **tile size** must match the tiles in the tileset image, and the defau
 
 ### The sprite editor does not load
 
-The embedded Piskel editor shows _"did not respond"_ when its files are missing or it is still starting. Reload the page. If you run the editor from source, regenerate it with `pnpm --filter @rpgstudio/editor piskel:vendor`, then **restart the dev server**.
+The embedded Pixel Pal editor shows _"did not respond"_ when its files are missing or it is still starting. Reload the page. If you run the editor from source, run `pnpm install`, then **restart the dev server**.
 
 ### My saved sprite did not appear on the map
 
-Click **Save to project** in the toolbar above the sprite editor (not Piskel's own save). The map redraws when it finishes.
+Click **Save to project** in the toolbar above the sprite editor, or press **Ctrl+S** while drawing. Pixel Pal's **Export** downloads a file and does not change the project. The map redraws when it finishes.
 
 ### Pinch or two-finger drag paints on my phone
 

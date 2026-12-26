@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 import { sourceResolve } from '../../tooling/vite.ts'
 import { enginePlayer } from './scripts/enginePlayerPlugin.ts'
+import { pixelPal } from './scripts/pixelPalPlugin.ts'
 
 /** The editor as an installable Progressive Web App (`pnpm build:app` → `dist-app/`). */
 export default defineConfig({
@@ -13,6 +14,7 @@ export default defineConfig({
   plugins: [
     react(),
     enginePlayer(),
+    pixelPal(),
     VitePWA({
       // 'prompt': a new version waits until the user accepts it, so a reload never loses unsaved work.
       registerType: 'prompt',
@@ -40,17 +42,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The editor, the engine player and Piskel all work offline once installed.
+        // The editor, the engine player and Pixel Pal all work offline once installed.
         globPatterns: ['**/*.{js,css,html,png,svg,woff,woff2,ico,json}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
-        // Piskel is its own page inside an iframe, not part of the app shell.
-        navigateFallbackDenylist: [/\/piskel\//],
+        // Pixel Pal is its own page inside an iframe, not part of the app shell.
+        navigateFallbackDenylist: [/\/pixel-pal\//],
         cleanupOutdatedCaches: true,
-        // Piskel asks for its icon fonts with a cache-busting query string (icomoon.woff?-3olv93).
-        // The precache stores them without one, so ignore every query string when matching, or the
-        // icons are missing offline. Nothing in the app depends on a query string.
-        ignoreURLParametersMatching: [/.*/],
+        // Pixel Pal is precached as index.html but opened as index.html?embed.
+        ignoreURLParametersMatching: [/^embed$/, /^utm_/, /^fbclid$/],
       },
     }),
   ],

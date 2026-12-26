@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 
 import { type FilesReadCapability, type FilesWriteCapability } from '../plugins/editorHost.ts'
 import { useAppSelector } from '../components/services.tsx'
-import { type PiskelBridge, createPiskelBridge } from './bridge.ts'
+import { type PixelPalBridge, createPixelPalBridge } from './bridge.ts'
 
-/** Where the vendored Piskel build is served from (see `pnpm piskel:vendor`). */
-export const piskelUrl = (): string => `${import.meta.env.BASE_URL}piskel/index.html`
+/** Where the embedded editor is served from (see `scripts/pixelPalPlugin.ts`). */
+export const pixelPalUrl = (): string => `${import.meta.env.BASE_URL}pixel-pal/index.html?embed`
 
 /** How long to wait for the embedded editor before suggesting it is missing. */
 const READY_TIMEOUT_MS = 8_000
@@ -17,14 +17,14 @@ const READY_TIMEOUT_MS = 8_000
  * file capabilities that plugin declared, so everything it reads and writes
  * goes through the same sandbox as any third-party plugin.
  */
-export const createPiskelEditorPanel = (files: {
+export const createPixelPalPanel = (files: {
   read: FilesReadCapability
   write: FilesWriteCapability
 }) =>
-  function PiskelEditorPanel() {
+  function PixelPalPanel() {
     const path = useAppSelector((state) => state.editorUi.openAssetPath)
     const frame = useRef<HTMLIFrameElement>(null)
-    const [bridge, setBridge] = useState<PiskelBridge | null>(null)
+    const [bridge, setBridge] = useState<PixelPalBridge | null>(null)
     const [ready, setReady] = useState(false)
     const [missing, setMissing] = useState(false)
     const [message, setMessage] = useState<{ severity: 'success' | 'error'; text: string } | null>(
@@ -32,7 +32,7 @@ export const createPiskelEditorPanel = (files: {
     )
 
     useEffect(() => {
-      const created = createPiskelBridge({
+      const created = createPixelPalBridge({
         target: () => frame.current?.contentWindow ?? null,
         origin: window.location.origin,
         files: {
@@ -118,18 +118,17 @@ export const createPiskelEditorPanel = (files: {
         ) : null}
         {missing ? (
           <Alert severity="warning">
-            The embedded Piskel editor did not respond. Build it with{' '}
-            <code>pnpm --filter @rpgstudio/editor piskel:vendor</code> and reload.
+            The embedded Pixel Pal editor did not respond. Reload the page to try again.
           </Alert>
         ) : null}
         <Box sx={{ flex: 1, minHeight: 0 }}>
           <iframe
             ref={frame}
-            title="Piskel sprite editor"
-            src={piskelUrl()}
+            title="Pixel Pal sprite editor"
+            src={pixelPalUrl()}
             // Same-origin first-party build; no top navigation or popups.
             sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"
-            style={{ width: '100%', height: '100%', border: 0, background: '#222' }}
+            style={{ width: '100%', height: '100%', border: 0, background: '#1c1a20' }}
           />
         </Box>
       </Stack>

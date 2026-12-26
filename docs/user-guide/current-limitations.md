@@ -32,7 +32,7 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 
 ## Art and sound
 
-- **Sprite Editor:** there is no "new sprite" command; start from an existing PNG. Piskel is not optimised for touch screens.
+- **Sprite Editor:** there is no "new sprite" command; start from an existing PNG. Each frame can be at most 1024×1024 pixels; larger images cannot be opened.
 - No way to delete or rename an asset inside the editor.
 - Audio playback is verified with automated mocks, not exhaustively on every browser; if a browser misbehaves, [report it](https://github.com/jeremyckahn/rpg-studio/issues).
 

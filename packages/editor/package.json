@@ -24,8 +24,7 @@
     "dev": "vite --config vite.app.config.ts",
     "build:app": "vite build --config vite.app.config.ts",
     "preview": "vite preview --config vite.app.config.ts",
-    "icons": "node --experimental-strip-types scripts/generate-icons.ts",
-    "piskel:vendor": "node scripts/vendor-piskel.ts"
+    "icons": "node --experimental-strip-types scripts/generate-icons.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -39,6 +38,7 @@
     "@rpgstudio/engine": "workspace:*",
     "fflate": "^0.8.3",
     "immer": "^11.1.21",
+    "pixel-pal": "0.0.3",
     "pixi.js": "^8.22.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

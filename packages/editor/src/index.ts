@@ -4,9 +4,9 @@
  */
 export * from './bridge/index.ts'
 export * from './export/index.ts'
-export * from './piskel/bridge.ts'
-export * from './piskel/protocol.ts'
-export * from './piskel/textureInvalidation.ts'
+export * from './pixelPal/bridge.ts'
+export * from './pixelPal/protocol.ts'
+export * from './pixelPal/textureInvalidation.ts'
 export * from './plugins/editorHost.ts'
 export * from './plugins/panelRegistry.ts'
 export * from './project/assetStore.ts'

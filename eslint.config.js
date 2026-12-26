@@ -15,7 +15,6 @@ export default tseslint.config(
       '**/playwright-report/**',
       '**/test-results/**',
       '**/playwright-videos/**',
-      '**/public/piskel/**',
     ],
   },
   js.configs.recommended,

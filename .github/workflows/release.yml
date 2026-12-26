@@ -1,0 +1,96 @@
+name: Release New Version
+
+on:
+  workflow_dispatch:
+    inputs:
+      releaseType:
+        description: 'Release type'
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    # Releases are always cut from main, whatever branch is picked in the UI.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # Push the version tag and create the GitHub release.
+      contents: write
+      # Lets npm verify this run via OIDC for trusted publishing.
+      id-token: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+        with:
+          # The tags say which version comes next.
+          fetch-depth: 0
+
+      - name: Setup Git user
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      # The version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing requires npm >= 11.5.1, which is newer than the npm
+      # bundled with Node 22.
+      - name: Upgrade npm
+        run: npm install -g npm@11
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The end-to-end tests are not repeated: main only accepts pull requests that passed them.
+      - name: Check the code
+        run: pnpm lint && pnpm typecheck && pnpm test
+
+      # main refuses direct pushes, so the version commit is never pushed there and package.json on
+      # main does not change. The latest tag is therefore what the next version counts from.
+      - name: Choose the version
+        env:
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+        run: |
+          latest=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -n "$latest" ]; then
+            npm version "${latest#v}" --no-git-tag-version --allow-same-version
+          fi
+          npm version "$RELEASE_TYPE" --no-git-tag-version
+          echo "PACKAGE_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      # Runs the prepack script. A build that fails stops here, before anything is tagged.
+      - name: Build the package
+        run: npm pack
+
+      - name: Tag release
+        run: |
+          git commit -m "$PACKAGE_VERSION" package.json
+          git tag -a "v$PACKAGE_VERSION" -m "v$PACKAGE_VERSION"
+          git push origin "v$PACKAGE_VERSION"
+
+      # Authenticates via the trusted publisher configured for this package on
+      # npmjs.com (workflow: release.yml). No NPM_TOKEN secret is needed.
+      - name: Publish to NPM
+        run: npm publish "./rpg-studio-$PACKAGE_VERSION.tgz"
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && zip -qr "../rpg-studio-$PACKAGE_VERSION.zip" . -x '*.map')
+          gh release create "v$PACKAGE_VERSION" "rpg-studio-$PACKAGE_VERSION.zip" --verify-tag --generate-notes

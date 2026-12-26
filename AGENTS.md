@@ -44,6 +44,7 @@ Requires Node.js 22+ and pnpm 12 (`packageManager` is pinned in `package.json`).
 | `pnpm build`                                         | Build every package in dependency order                                  |
 | `pnpm build:app`                                     | Build the editor PWA to `packages/editor/dist-app`                       |
 | `pnpm preview`                                       | Serve the built editor PWA locally                                       |
+| `pnpm prepack`                                       | Build the npm package's `dist/` (npm runs it on pack and publish)        |
 | `pnpm format` / `pnpm format:check`                  | Prettier                                                                 |
 | `pnpm --filter @rpgstudio/<pkg> <script>`            | Run a script in one package                                              |
 | `pnpm exec vitest run test/x.test.ts` (in a package) | Run one test file                                                        |

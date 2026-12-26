@@ -70,6 +70,18 @@ its security model, and `pnpm dev:companion` to try it.
 
 `vercel.json` deploys `packages/editor/dist-app` using `pnpm build && pnpm build:app`.
 
+## The npm package
+
+[`rpg-studio`](https://www.npmjs.com/package/rpg-studio) on npm is the built editor, ready to host on any static web
+server. It has no JavaScript API and no dependencies. Install it, then copy or serve `node_modules/rpg-studio/dist`:
+
+```sh
+npm install rpg-studio
+```
+
+It works at a domain root or in a subfolder. Serve it over HTTPS (or from `localhost`), which offline support requires.
+To release a new version, see [Releasing to npm](docs/tooling-and-deployment.md#6c-releasing-to-npm).
+
 ## Workspace conventions
 
 Packages expose their sources through a `source` export condition, which Vite,
@@ -78,4 +90,5 @@ build order, while published consumers receive `dist/`.
 
 ## License
 
-[CC BY-NC-SA 4.0](LICENSE)
+[CC BY-NC-SA 4.0](LICENSE). Builds include [Pixel Pal](https://github.com/jeremyckahn/pixel-pal), which is GPL-2.0, as a
+separate page under `pixel-pal/` with its license.

@@ -1,10 +1,28 @@
 {
   "name": "rpg-studio",
   "version": "0.1.0",
-  "private": true,
   "description": "Open-source, web-native, PWA-first alternative to RPG Maker, built for human and AI authors.",
+  "keywords": [
+    "rpg",
+    "game-engine",
+    "game-development",
+    "rpg-maker",
+    "editor",
+    "pwa"
+  ],
+  "homepage": "https://rpg-studio.com",
+  "bugs": "https://github.com/jeremyckahn/rpg-studio/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeremyckahn/rpg-studio.git"
+  },
+  "author": "Jeremy Kahn",
   "license": "CC-BY-NC-SA-4.0",
   "type": "module",
+  "files": [
+    "dist",
+    "!dist/**/*.map"
+  ],
   "packageManager": "pnpm@12.8.1",
   "engines": {
     "node": ">=22"
@@ -14,6 +32,7 @@
     "dev:companion": "pnpm --filter @rpgstudio/companion-bridge dev",
     "build": "pnpm -r run build",
     "build:app": "pnpm --filter @rpgstudio/editor build:app",
+    "prepack": "pnpm build && pnpm build:app && rm -rf dist && cp -R packages/editor/dist-app dist",
     "preview": "pnpm --filter @rpgstudio/editor preview",
     "typecheck": "tsc --noEmit && pnpm -r run typecheck",
     "lint": "eslint . --max-warnings 0",

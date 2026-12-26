@@ -129,8 +129,8 @@ All build outputs are git-ignored (`dist/`, `dist-*/`).
 - Inspect a deployment with the Vercel CLI (`npx vercel inspect <deployment-url> --logs`) after `npx vercel login`.
 - `.vercel/` (the local project link) and `.env*` are git-ignored.
 - `engines.node` is `>=22`, which Vercel warns will auto-upgrade with new Node majors; pin to `22.x` if that matters.
-- **The only GitHub Actions workflow runs the tests** (`.github/workflows/tests.yml`, see §6a): the unit tests and the
-  end-to-end suite. Vercel's build does not run tests or lint, and nothing runs lint or typecheck in CI: run the rest of the
+- **Two GitHub Actions workflows:** `.github/workflows/tests.yml` (§6a) runs the unit tests and the end-to-end suite, and
+  `.github/workflows/release.yml` (§6c) publishes to npm by hand. Vercel's build does not run tests or lint, and pull requests do not run lint or typecheck in CI: run the rest of the
   verification gate locally (see [AGENTS.md](../AGENTS.md#the-verification-gate)).
 
 ### 6a. Continuous integration: unit and end-to-end tests
@@ -178,6 +178,31 @@ zone ▸ Transfer; free for public repositories) enables it, and nothing in the 
 protection from steps 1-2 with **Require branches to be up to date before merging** (GitHub then blocks a merge until the branch
 contains the latest `main` and the checks have run on that), plus **Allow auto-merge** on the repository so a pull request merges
 itself the moment the checks pass.
+
+### 6c. Releasing to npm
+
+The root package is published as [`rpg-studio`](https://www.npmjs.com/package/rpg-studio): the built editor in `dist/`, without
+source maps. `prepack` builds it, so `npm pack` and `npm publish` always contain a fresh build. The `@rpgstudio/*` packages are
+not published.
+
+**To release:** Actions ▸ **Release New Version** ▸ Run workflow on `main`, and choose `patch`, `minor` or `major`. The workflow
+lints, type-checks, runs the unit tests, builds and packs, then pushes the version tag, publishes to npm and creates a GitHub
+release with the build attached. The end-to-end tests are not repeated: `main` only accepts pull requests that passed them.
+If publishing fails after the tag was pushed, fix the cause and run it again; that version number is skipped.
+
+**The git tags hold the version, not `package.json` on `main`.** The `main` ruleset (§6b) refuses direct pushes, the workflow's
+included, so the version commit is reachable only from its tag. The next version is counted from the highest `v*` tag; the
+version in `package.json` is used only while there is no tag.
+
+npm verifies the workflow through [trusted publishing](https://docs.npmjs.com/trusted-publishers), so there is no token to
+store. It needs setting up once:
+
+1. The package has to exist first, so publish the initial version from an up-to-date `main`:
+   `pnpm install --frozen-lockfile`, `npm login`, `npm publish`.
+2. On npmjs.com, open the package's **Settings ▸ Trusted publishing**, choose **GitHub Actions**, and enter user
+   `jeremyckahn`, repository `rpg-studio` and workflow `release.yml`. Leave the environment empty, and
+   tick the option that allows `npm publish`: without it npm only accepts staged publishes and the release fails.
+3. Run the workflow within two days, or the unused setup expires.
 
 ## 7. PWA
 

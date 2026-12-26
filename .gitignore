@@ -11,6 +11,8 @@ out/
 .cache/
 .vite/
 *.tsbuildinfo
+/rpg-studio-*.tgz
+/rpg-studio-*.zip
 
 # Coverage and test output
 coverage/

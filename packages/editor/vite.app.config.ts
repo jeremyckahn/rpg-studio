@@ -60,6 +60,8 @@ export default defineConfig({
     target: 'es2023',
     sourcemap: true,
     chunkSizeWarningLimit: 2500,
+    // The bundle contains other people's code, so ship their notices with it.
+    license: { fileName: 'licenses.md' },
   },
   server: { port: 5173 },
 })

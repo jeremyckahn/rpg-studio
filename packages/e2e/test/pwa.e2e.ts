@@ -63,8 +63,8 @@ test.describe('web app manifest', () => {
     const player = await request.get(`${baseURL}/engine/player.js`)
     expect(player.ok()).toBe(true)
     expect((await player.body()).length).toBeGreaterThan(100_000)
-    const piskel = await request.get(`${baseURL}/piskel/index.html`)
-    expect(piskel.ok()).toBe(true)
+    const spriteEditor = await request.get(`${baseURL}/pixel-pal/index.html`)
+    expect(await spriteEditor.text()).toContain('<title>Pixel Pal')
   })
 })
 
@@ -123,7 +123,7 @@ test.describe('offline support', () => {
   })
 
   test('the sprite editor is available offline too', async ({ studio, page, context }) => {
-    // Any failed request (Piskel's icon fonts used to be one) would show up as a console error.
+    // Any failed request (a font or script missing from the precache) would show up as a console error.
     await studio.open()
     await installed(page)
     await page.reload()
@@ -133,7 +133,14 @@ test.describe('offline support', () => {
     await page.waitForFunction(() => window.RPGStudio !== undefined)
     await page.getByRole('button', { name: 'basic.png' }).dblclick()
     await expect(
-      page.frameLocator('iframe[title="Piskel sprite editor"]').locator('.drawing-canvas'),
+      page
+        .frameLocator('iframe[title="Pixel Pal sprite editor"]')
+        .getByRole('img', { name: 'Drawing canvas, 128 by 32 pixels' }),
     ).toBeVisible()
+    // Pixel Pal must not install its own service worker next to ours.
+    const workers = await page.evaluate(
+      async () => (await navigator.serviceWorker.getRegistrations()).length,
+    )
+    expect(workers).toBe(1)
   })
 })

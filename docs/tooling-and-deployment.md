@@ -66,20 +66,19 @@ parameter properties (core's error classes do), so scripts that need core use it
 - `react-hooks` recommended (flat) for `packages/editor/**`, including the React Compiler rules
   (`set-state-in-effect`, refs-during-render);
 - `consistent-type-imports` (inline `type` imports), `no-unused-vars` with a leading `_` escape;
-- ignores: `dist*`, `coverage`, `.vite`, and `public/piskel` (vendored, minified).
+- ignores: `dist*`, `coverage`, `.vite`.
 
-`pnpm format` runs Prettier over the whole repo (Markdown included; `public/piskel`, `dist*`, the lockfile are in
+`pnpm format` runs Prettier over the whole repo (Markdown included; `dist*`, the lockfile are in
 `.prettierignore`). Prettier **re-wraps** code, so run it before scripted edits and again after.
 
 ## 5. Builds
 
-| Command                                         | Output                                                                                                                                              |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`                                    | each package's `dist/` (library JS + `.d.ts`); `engine` also builds `dist-player/player.js`; `companion-bridge` builds `dist/cli.js` with a shebang |
-| `pnpm build:app`                                | `packages/editor/dist-app/`: the PWA, plus `engine/player.js` and `piskel/`                                                                         |
-| `pnpm --filter @rpgstudio/engine build:player`  | only the player bundle                                                                                                                              |
-| `pnpm --filter @rpgstudio/editor icons`         | regenerate `public/icons/*` with our own PNG encoder                                                                                                |
-| `pnpm --filter @rpgstudio/editor piskel:vendor` | regenerate `public/piskel/` (needs network and git)                                                                                                 |
+| Command                                        | Output                                                                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`                                   | each package's `dist/` (library JS + `.d.ts`); `engine` also builds `dist-player/player.js`; `companion-bridge` builds `dist/cli.js` with a shebang |
+| `pnpm build:app`                               | `packages/editor/dist-app/`: the PWA, plus `engine/player.js` and `pixel-pal/`                                                                      |
+| `pnpm --filter @rpgstudio/engine build:player` | only the player bundle                                                                                                                              |
+| `pnpm --filter @rpgstudio/editor icons`        | regenerate `public/icons/*` with our own PNG encoder                                                                                                |
 
 Order matters for `build:app`: the editor's Vite plugin (`scripts/enginePlayerPlugin.ts`) copies
 `packages/engine/dist-player/player.js` into the app and **errors if it is missing**, which is why the root `dev` script
@@ -183,14 +182,15 @@ itself the moment the checks pass.
 ## 7. PWA
 
 `vite-plugin-pwa` 2 (`generateSW`) configured in `packages/editor/vite.app.config.ts` ([ADR-020](decisions.md#adr-020-installable-pwa-with-a-relative-base)):
-manifest (name, icons incl. maskable, standalone), precache of the shell, engine player and Piskel (limit 6 MB per file),
-`navigateFallback: index.html` denying `/piskel/`, `cleanupOutdatedCaches`. The service worker only registers in
+manifest (name, icons incl. maskable, standalone), precache of the shell, engine player and Pixel Pal (limit 6 MB per file),
+`navigateFallback: index.html` denying `/pixel-pal/`, `cleanupOutdatedCaches`. The service worker only registers in
 production builds.
 
-## 8. Vendored third-party code
+## 8. Bundled third-party apps
 
-`packages/editor/public/piskel/` is a generated build of Piskel v0.15.0 (Apache-2.0; LICENSE and NOTICE.md inside). It is
-excluded from lint and format and must not be edited by hand. See [editor.md §6](editor.md#6-piskel).
+The app ships the prebuilt [`pixel-pal`](https://www.npmjs.com/package/pixel-pal) package (GPL-2.0) under `pixel-pal/`, with
+`LICENSE.txt` and `licenses.md` beside it. Nothing is committed: `scripts/pixelPalPlugin.ts` copies it from
+`node_modules` at build time. See [editor.md §6](editor.md#6-pixel-pal).
 
 ## 9. Local developer tooling
 

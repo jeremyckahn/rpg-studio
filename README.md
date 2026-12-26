@@ -25,13 +25,13 @@ authoring by both human creators and external AI agents.
 
 ## Packages
 
-| Package                                                    | Purpose                                                                          |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [`@rpgstudio/core`](packages/core)                         | Zod schemas, plugin manager, typed event bus, grid math, A\*, RNG                |
-| [`@rpgstudio/engine`](packages/engine)                     | ECS runtime, headless simulation harness, PixiJS renderer, audio                 |
-| [`@rpgstudio/editor`](packages/editor)                     | React/MUI authoring shell, Redux store, map canvas, Piskel bridge, export, PWA   |
-| [`@rpgstudio/companion-bridge`](packages/companion-bridge) | Local WebSocket companion server and reference AI agent runner                   |
-| [`@rpgstudio/e2e`](packages/e2e)                           | Playwright end-to-end tests of the built editor, an exported game and the bridge |
+| Package                                                    | Purpose                                                                           |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`@rpgstudio/core`](packages/core)                         | Zod schemas, plugin manager, typed event bus, grid math, A\*, RNG                 |
+| [`@rpgstudio/engine`](packages/engine)                     | ECS runtime, headless simulation harness, PixiJS renderer, audio                  |
+| [`@rpgstudio/editor`](packages/editor)                     | React/MUI authoring shell, Redux store, map canvas, Pixel Pal bridge, export, PWA |
+| [`@rpgstudio/companion-bridge`](packages/companion-bridge) | Local WebSocket companion server and reference AI agent runner                    |
+| [`@rpgstudio/e2e`](packages/e2e)                           | Playwright end-to-end tests of the built editor, an exported game and the bridge  |
 
 ## Documentation
 

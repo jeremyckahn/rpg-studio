@@ -4,7 +4,7 @@ import { DatabaseEditor } from '../components/database/DatabaseEditor.tsx'
 import { MapEditorWorkspace } from '../components/MapEditorWorkspace.tsx'
 import { MapToolPanel } from '../components/MapToolPanel.tsx'
 import { PropertiesPanel } from '../components/PropertiesPanel.tsx'
-import { createPiskelEditorPanel } from '../piskel/PiskelEditorPanel.tsx'
+import { createPixelPalPanel } from '../pixelPal/PixelPalPanel.tsx'
 import { PreviewDebugPanel } from '../preview/PreviewDebugPanel.tsx'
 import { createPreviewPanel } from '../preview/PreviewWorkspace.tsx'
 import { PREVIEW_PANEL_ID } from '../store/slices/editorUi.ts'
@@ -117,7 +117,7 @@ export const registerCorePlugins = (manager: PluginManager<EditorCapabilities>):
       id: PANEL_IDS.pixel,
       name: 'Pixel Editor',
       version: '1.0.0',
-      description: 'Embedded Piskel sprite editor with live texture hot-reloading.',
+      description: 'Embedded Pixel Pal sprite editor with live texture hot-reloading.',
       capabilities: ['ui', 'files:read', 'files:write'],
       entries: { editor: 'editor.js' },
     },
@@ -128,7 +128,7 @@ export const registerCorePlugins = (manager: PluginManager<EditorCapabilities>):
           title: 'Sprite Editor',
           location: 'workspace',
           order: 30,
-          component: createPiskelEditorPanel({ read: ctx.readFiles, write: ctx.writeFiles }),
+          component: createPixelPalPanel({ read: ctx.readFiles, write: ctx.writeFiles }),
         })
       },
     },

@@ -22,7 +22,7 @@ through exactly the same validation as the UI's.
 graph LR
   core["@rpgstudio/core<br/>schemas · plugins · events · math · pixel codecs"]
   engine["@rpgstudio/engine<br/>ECS · headless · renderer · audio · player"]
-  editor["@rpgstudio/editor<br/>React/MUI · Redux · canvas · Piskel · export · PWA"]
+  editor["@rpgstudio/editor<br/>React/MUI · Redux · canvas · Pixel Pal · export · PWA"]
   bridge["@rpgstudio/companion-bridge<br/>relay server · agent lib · CLI"]
   core --> engine
   core --> editor
@@ -164,7 +164,7 @@ validation happens in the editor. See [companion-protocol.md](companion-protocol
 | Plugin manifest               | `PluginManifestSchema` at `register`               |
 | AI / console / plugin actions | `ProjectActionSchema` in the handler / host        |
 | WebSocket messages            | `*ToServerSchema` / `ServerTo*Schema` on every hop |
-| Piskel iframe messages        | `AdapterMessageSchema`                             |
+| Pixel Pal iframe messages     | `PixelPalMessageSchema`                            |
 | Agent-supplied asset paths    | `AssetPathSchema` (no traversal)                   |
 
 **Error handling.** Operations that can be legitimately refused return `Result` with a
@@ -177,7 +177,7 @@ through `createRng(seed)`. Time enters only as ticks.
 **Security posture.** Untrusted inputs are AI agents, third-party plugins, imported
 archives and anything on a WebSocket. Mitigations: strict schemas, capability-sandboxed
 plugin contexts, path allow-lists, archive traversal/size checks, loopback-only relay
-with origin checks, and a sandboxed same-origin Piskel iframe that only accepts messages
+with origin checks, and a sandboxed same-origin Pixel Pal iframe that only accepts messages
 from its own window.
 
 ## 9. Repository layout in full

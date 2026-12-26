@@ -1,6 +1,6 @@
 import { type TextureProvider, createAssetTextureProvider } from '@rpgstudio/engine/renderer'
 
-import { connectTextureInvalidation } from '../piskel/textureInvalidation.ts'
+import { connectTextureInvalidation } from '../pixelPal/textureInvalidation.ts'
 import { type AssetStore } from './assetStore.ts'
 
 const mimeFor = (path: string): string => {

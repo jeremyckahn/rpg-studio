@@ -77,16 +77,11 @@ authenticated, or change the setting.
 
 ## Editor
 
-### Sprite editor says "did not respond" or stays on "Loading Piskel…"
+### Sprite editor says "did not respond" or stays blank
 
-- `public/piskel` missing → `pnpm --filter @rpgstudio/editor piskel:vendor`.
-- Just regenerated it → **restart the Vite dev server** (it deletes and recreates the folder; Vite's static cache serves the SPA fallback
-  HTML for the adapter and 404s the bundle).
-- Adapter not running → the vendor script injects before the **last** `</body>` (earlier ones are inside HTML template strings).
-
-### Piskel throws `a.map is not a function` on open
-
-`Deserializer.deserialize` takes the **parsed** document (`{ modelVersion, piskel }`), not JSON text, and has an `onError` callback.
+- `pnpm install` has not run since `pixel-pal` was added or updated, or the dev server was running at the time → install, then **restart the
+  Vite dev server** (it reads the package once, at startup).
+- The installed `pixel-pal` predates its embedded mode → the `pixelPalPlugin` test says so; update the package.
 
 ### A saved sprite does not appear on the map
 

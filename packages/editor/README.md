@@ -1,7 +1,7 @@
 # @rpgstudio/editor
 
 The authoring workspace: a React/MUI shell around a Redux Toolkit store, a
-PixiJS map canvas, an embedded Piskel sprite editor and an in-browser game
+PixiJS map canvas, an embedded Pixel Pal sprite editor and an in-browser game
 exporter. It builds as an installable PWA.
 
 Rules, file map and pitfalls: [AGENTS.md](AGENTS.md). Full guide: [docs/editor.md](../../docs/editor.md). Plugins: [docs/plugins.md](../../docs/plugins.md).
@@ -45,10 +45,10 @@ wheel, about the cursor, in whole-number steps so pixels stay square.
 
 ## Sprite editor and hot reloading
 
-`pnpm --filter @rpgstudio/editor piskel:vendor` builds Piskel (Apache-2.0) from a
-pinned commit into `public/piskel/` (committed, with its license). A small
-TypeScript adapter, `scripts/piskel-adapter.ts`, speaks a Zod-validated
-`postMessage` protocol (`piskel/protocol.ts`). Double-clicking a `.png` or
+The sprite editor is the [`pixel-pal`](https://www.npmjs.com/package/pixel-pal) npm
+package (GPL-2.0), a prebuilt page that `scripts/pixelPalPlugin.ts` ships unmodified
+under `pixel-pal/`. It runs in an iframe and speaks a Zod-validated `postMessage`
+protocol (`pixelPal/protocol.ts`). Double-clicking a `.png` or
 `.piskel` in the asset browser opens it with its layers and frames; saving writes
 the updated `.png` and `.piskel`. Any asset change resets the texture cache
 (`Assets.cache.reset()`), so the map canvas shows new art immediately. The bridge

@@ -1,7 +1,7 @@
 import { type JsonValue, type Unsubscribe } from '@rpgstudio/core'
 
 // A whole-statement type import is erased entirely; `{ type X }` would keep an import of the
-// controller, and with it PixiJS, in the Node-only companion tests and the bridge.
+// controller, and with it PixiJS, in Node-only tests and in the public API.
 import type { PreviewController } from './previewController.ts'
 
 /**
@@ -44,14 +44,7 @@ export const describePreview = (controller: PreviewController | null): JsonValue
   // An agent asks because it just acted; the timer-driven readout could be a quarter second old.
   controller.refresh()
   const state = controller.getState()
-  const status =
-    state.phase === 'failed'
-      ? 'failed'
-      : state.phase === 'starting'
-        ? 'starting'
-        : state.running
-          ? 'running'
-          : 'paused'
+  const status = state.phase === 'ready' ? (state.running ? 'running' : 'paused') : state.phase
   return JSON.parse(
     JSON.stringify({
       open: true,
@@ -64,6 +57,8 @@ export const describePreview = (controller: PreviewController | null): JsonValue
       start: state.start,
       notice: state.notice,
       problems: state.problems,
+      // `untrusted` waits for the user, who alone may answer it.
+      untrustedPlugins: state.untrusted.map(({ id }) => id),
       game: state.info,
     }),
   ) as JsonValue

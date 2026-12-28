@@ -1,9 +1,10 @@
+import AutoAwesome from '@mui/icons-material/AutoAwesome'
 import HelpOutlined from '@mui/icons-material/HelpOutlined'
 import Redo from '@mui/icons-material/Redo'
-import Sensors from '@mui/icons-material/Sensors'
 import Undo from '@mui/icons-material/Undo'
 import {
   AppBar,
+  Badge,
   Button,
   Divider,
   IconButton,
@@ -16,7 +17,7 @@ import {
 } from '@mui/material'
 import { useRef, useState } from 'react'
 
-import { CompanionDialog } from './CompanionDialog.tsx'
+import { useAssistant } from './assistant/useAssistant.ts'
 import { DiscardChangesDialog } from './DiscardChangesDialog.tsx'
 import { useLayoutMode } from './useLayoutMode.ts'
 
@@ -28,12 +29,6 @@ import { useAppDispatch, useAppSelector, useServices } from './services.tsx'
 
 type MenuName = 'file' | 'edit' | 'view'
 
-const COMPANION_LABEL = {
-  disconnected: 'Companion: off',
-  connecting: 'Companion: connecting…',
-  connected: 'Companion: connected',
-} as const
-
 /** The top bar: File, Edit and View menus, undo and redo, and the project's name. */
 export const MenuBar = () => {
   const dispatch = useAppDispatch()
@@ -42,10 +37,14 @@ export const MenuBar = () => {
   const [open, setOpen] = useState<{ name: MenuName; anchor: HTMLElement } | null>(null)
   const importInput = useRef<HTMLInputElement>(null)
   const [importKey, setImportKey] = useState(0)
-  const [companionOpen, setCompanionOpen] = useState(false)
   /** Something that would replace the project, waiting for the user to confirm discarding changes. */
   const [replacing, setReplacing] = useState<{ label: string; run: () => void } | null>(null)
-  const companionStatus = useAppSelector((state) => state.editorUi.companion.status)
+  const { state: assistant } = useAssistant()
+  const assistantLabel = assistant.approval
+    ? 'Assistant: needs you'
+    : assistant.running
+      ? 'Assistant: working…'
+      : 'Assistant'
 
   const name = useAppSelector((state) => state.project.data.meta.name)
   const dirty = useAppSelector(selectIsDirty)
@@ -140,24 +139,26 @@ export const MenuBar = () => {
         {compact ? (
           <IconButton
             size="small"
-            aria-label={COMPANION_LABEL[companionStatus]}
-            color={companionStatus === 'connected' ? 'success' : 'default'}
-            onClick={() => {
-              setCompanionOpen(true)
-            }}
+            aria-label={assistantLabel}
+            aria-pressed={ui.assistantOpen}
+            color={assistant.running ? 'primary' : 'default'}
+            onClick={() => dispatch(editorUiSlice.actions.assistantToggled())}
           >
-            <Sensors fontSize="small" />
+            <Badge color="warning" variant="dot" invisible={!assistant.approval}>
+              <AutoAwesome fontSize="small" />
+            </Badge>
           </IconButton>
         ) : (
           <Button
             size="small"
-            color={companionStatus === 'connected' ? 'success' : 'inherit'}
-            sx={{ textTransform: 'none' }}
-            onClick={() => {
-              setCompanionOpen(true)
-            }}
+            startIcon={<AutoAwesome />}
+            aria-pressed={ui.assistantOpen}
+            variant={ui.assistantOpen ? 'outlined' : 'text'}
+            color={assistant.approval ? 'warning' : assistant.running ? 'primary' : 'inherit'}
+            sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
+            onClick={() => dispatch(editorUiSlice.actions.assistantToggled())}
           >
-            {COMPANION_LABEL[companionStatus]}
+            {assistantLabel}
           </Button>
         )}
         {compact ? null : (
@@ -257,13 +258,6 @@ export const MenuBar = () => {
           void session.save().then((saved) => {
             if (saved) pending?.run()
           })
-        }}
-      />
-
-      <CompanionDialog
-        open={companionOpen}
-        onClose={() => {
-          setCompanionOpen(false)
         }}
       />
 

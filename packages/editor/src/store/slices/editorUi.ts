@@ -32,8 +32,6 @@ export interface FolderConflict {
   readonly leftoverCount: number
 }
 
-export type CompanionConnectionStatus = 'disconnected' | 'connecting' | 'connected'
-
 export interface EditorUiState {
   /** Id of the workspace panel in front. */
   readonly workspacePanel: string
@@ -64,11 +62,8 @@ export interface EditorUiState {
   readonly folderConflict: FolderConflict | null
   /** A newer version of the app is downloaded and waiting for the user to reload. */
   readonly updateAvailable: boolean
-  readonly companion: {
-    readonly status: CompanionConnectionStatus
-    /** Why the connection ended or is being retried; empty when all is well. */
-    readonly error: string
-  }
+  /** The AI assistant's chat is showing. A conversation carries on while it is closed. */
+  readonly assistantOpen: boolean
 }
 
 const initialState: EditorUiState = {
@@ -91,7 +86,7 @@ const initialState: EditorUiState = {
   status: null,
   folderConflict: null,
   updateAvailable: false,
-  companion: { status: 'disconnected', error: '' },
+  assistantOpen: false,
 }
 
 const clampZoom = (index: number): number => Math.min(ZOOM_LEVELS.length - 1, Math.max(0, index))
@@ -197,10 +192,10 @@ export const editorUiSlice = createSlice({
       folderConflict: action.payload,
     }),
     folderConflictAnswered: (state): EditorUiState => ({ ...state, folderConflict: null }),
-    companionStatusChanged: (
-      state,
-      action: PayloadAction<{ status: CompanionConnectionStatus; error: string }>,
-    ): EditorUiState => ({ ...state, companion: action.payload }),
+    assistantToggled: (state): EditorUiState => ({
+      ...state,
+      assistantOpen: !state.assistantOpen,
+    }),
     updateReady: (state): EditorUiState => ({ ...state, updateAvailable: true }),
     updateDismissed: (state): EditorUiState => ({ ...state, updateAvailable: false }),
     statusDismissed: (state): EditorUiState => ({ ...state, status: null }),

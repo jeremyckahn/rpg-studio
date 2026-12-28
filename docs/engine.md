@@ -183,17 +183,16 @@ The renderer reads `game.state` and the world; it must never write to them.
 
 A cue's `volume` (0–100) and `pitch` (50–150 → playback speed ×0.5–1.5) are scaled by per-tier
 and master volume (`setTierVolume`, `setMasterVolume`). A cue whose file does not exist is
-ignored (a missing sound must never crash a game). `pauseAll()` / `resumeAll()` freeze and continue every sound in place (`sound.pauseAll()` in `@pixi/sound`), so a
+ignored (a missing sound must never crash a game). `pauseAll()` / `resumeAll()` freeze and continue every sound in place (the audio elements, and `sound.pauseAll()` in `@pixi/sound`), so a
 paused game is silent but its music is still "the current track" and is not restarted on resume. `createAudioPathResolver(files)` maps
 `name` → `audio/<tier>/<name>.{ogg,m4a,mp3,wav}` using the bundle's file list.
 `installAudioUnlock(target, unlock)` calls `unlock` **synchronously inside the first user
 gesture** (`pointerdown`, `touchend`, `keydown`, `click`) because browsers only honour
 `AudioContext.resume()` there, and re-arms itself if unlocking fails.
 
-`createPixiSoundBackend` uses `@pixi/sound`. v6 picks Web Audio vs streamed HTML audio with a
-global flag read at construction, so the backend flips `sound.useLegacy` only for the duration
-of creating a streamed sound and restores it in `finally`. **This path is covered by mocks
-only; real playback has not been verified in a browser.**
+`createPixiSoundBackend` plays decoded sounds through `@pixi/sound` (Web Audio) and streamed ones in audio elements of its own, because the
+library cannot do both at once ([ADR-029](decisions.md#adr-029-music-streams-through-audio-elements-not-pixisound)). `unlock` starts any stream
+the browser refused before the first gesture. An end-to-end test checks that music really plays in Chromium.
 
 ## 7. The player (`player/`)
 

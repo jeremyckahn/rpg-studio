@@ -1,17 +1,16 @@
 # AGENTS.md: `@rpgstudio/e2e`
 
-Playwright end-to-end tests: the built editor PWA, an exported game and the AI companion bridge, driven in a real
+Playwright end-to-end tests: the built editor PWA, an exported game and the AI assistant, driven in a real
 Chromium. Private package; nothing is published from here. Read the [root AGENTS.md](../../AGENTS.md) first, then
 [docs/testing.md](../../docs/testing.md#7-end-to-end-tests-playwright) (how the whole suite fits together).
 
 ## Hard rules for this package
 
 - **Every non-trivial feature has a test here.** A feature that adds or changes something a user can see or do (a menu
-  item, tool, panel, gesture, shortcut, dialog, file format, export content, companion behaviour) is not done until a
+  item, tool, panel, gesture, shortcut, dialog, file format, export content, assistant behaviour) is not done until a
   spec in `test/` exercises it through the real UI. Unit and component tests stay; they do not replace this.
 - **Drive the UI, read the project back.** Act with clicks, keys and pointer strokes. Assert on the project through
-  `window.RPGStudio.query` (`studio.map()`, `studio.table()`, `studio.assets()`, …), which is the same read path an AI
-  agent uses, not on what the pixels suggest. Use a canvas snapshot only to prove the picture changed
+  `window.RPGStudio.query` (`studio.map()`, `studio.table()`, `studio.assets()`, …), which is not on what the pixels suggest. Use a canvas snapshot only to prove the picture changed
   (`studio.canvasImage()`).
 - **The app under test is the production build** (`vite preview` on port 4173): that is what users get, service worker
   and minification included. Rebuild with `pnpm build && pnpm build:app` after changing source; `globalSetup` fails fast
@@ -46,6 +45,7 @@ support/touch.ts              multi-finger touch (pan, pinch) through the DevToo
 support/videoReporter.ts      CI reporter: copies each test's video to playwright-videos/<spec>/<test>.<hash>.webm
 support/gameServer.ts         serves an exported game over HTTP, recording every request
 support/demoGame.ts           a small playable game built through project actions
+support/fakeModel.ts          a scripted AI model behind page.route, and helpers to connect to it and ask
 test/app-shell.e2e.ts         boot, panels, console API
 test/map-painting.e2e.ts      tile palette, pencil, eraser, fill, collision
 test/map-view.e2e.ts          tools, zoom, overlays, panning
@@ -59,8 +59,8 @@ test/project-files.e2e.ts     folders (save, open), replacing a project, leaving
 test/import-export.e2e.ts     project zip download and import, game export
 test/exported-game.e2e.ts     playing an exported game on desktop and on a phone
 test/preview.e2e.ts           the Play tab: playing, pausing and its automatic pauses, live reload, phone layout
-test/plugins.e2e.ts           plugins in exported games
-test/companion.e2e.ts         the companion bridge with a real relay and agent
+test/plugins.e2e.ts           plugins in exported games, and the question before the Play tab runs them
+test/ai-assistant.e2e.ts      the AI assistant with a scripted model: building a game, undo, approvals, errors, a phone
 test/mobile.e2e.ts            the compact layout and touch gestures
 test/pwa.e2e.ts               manifest, service worker, offline
 ```
@@ -157,6 +157,10 @@ spec file alone is longer than a quarter of the suite, split it into two files i
   fixture that builds the game in a throwaway editor tab and exports it; each test only serves those files (`serveFiles`)
   and plays them, so none boots the editor (`openEditor: false`). Treat its `entries` as read-only: a test that needs a
   broken game spreads them into a new object.
+- **The AI model is always fake.** `serveFakeModel(page, script)` answers requests to an address that does not exist, one script entry per request.
+  Never use a real endpoint or key. If a scripted tool call is wrong the assistant is told so and the script simply carries on, so assert on the
+  project, not on the last message.
+- **Use one tab.** Two pages that draw at the same time starve each other in headless Chromium until clicks time out.
 - **Close the editor before playing an exported game.** Headless Chromium keeps drawing a page behind the current one. On a
   two-core runner without a GPU, an open editor made a game start about three times slower, once slow enough to fail.
 - **Games are served over HTTP** (`serveFiles`) because the player fetches its data; `file://` does not work.

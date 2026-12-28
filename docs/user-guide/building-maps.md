@@ -7,7 +7,7 @@ Maps are grids of square tiles. Open the **Map** tab to edit them. The **Tools**
 - The **Maps** list shows `id. name` with the size, and marks the **start** map. Click a map to edit it.
 - **+** creates a map. Choose a name, a width and height (1 to 512 tiles) and a tile size of 16, 24, 32 or 48 pixels. New maps are filled with the first tile (grass) and use the project's default tileset, `img/tilesets/basic.png`, which has **16-pixel** tiles, so pick **16** unless you have replaced that tileset (see [Assets](assets.md#tilesets)).
 - The trash button deletes a map. It is disabled for the start map, and refused if any event on another map still sends the player there.
-- Each map stores its own tile size and tileset path, and the tile size must match the tiles in the tileset image. The editor has no control for choosing a different tileset yet; see [Assets](assets.md#tilesets) for how to use your own.
+- Each map has its own tileset and tile size, which you can change under [Map properties](#map-properties). The tile size must match the tiles in the tileset image.
 
 ## Layers
 
@@ -69,11 +69,17 @@ In the **Properties** panel:
 
 - **Name**: rename the map (applies when you leave the field or press Enter).
 - **Width / Height**: resizing keeps existing tiles where they still fit, discards what falls outside, removes events that end up off the map, and moves the start position back inside if needed. The editor refuses a resize that would break something (for example an event that teleports the player to a cell that no longer exists) and tells you why.
-- The tileset path and tile size are shown for reference.
+- **Tileset**: which tileset the map uses, from those in `img/tilesets/`. The map keeps its tile numbers, so a tileset with another arrangement changes what you see.
+- **Tile size**: 16, 24, 32 or 48 pixels; it must match the tiles in the tileset image.
+- **Music** and **Ambience**: what plays on this map, from the files in `audio/bgm/` and `audio/bgs/` (see [Assets](assets.md#audio-formats)). **None** leaves whatever was playing.
 
 ## Game start
 
 Under **Game start**: **Start map**, **Start X**, **Start Y** (in tiles, counting from 0 at the top-left) and the **Project name**. Changing the start map resets the position to 0, 0, so set X and Y afterwards. The start cell must be inside the map: if you type a position outside it, a warning says so and the field goes back to the old value.
+
+## Design notes
+
+At the bottom of the **Properties** panel is a space for your story, plans and reminders, such as what each switch is for. The notes are saved in the project and are not part of an exported game. The [AI assistant](ai-assistant.md) reads and updates them.
 
 ## Tips
 

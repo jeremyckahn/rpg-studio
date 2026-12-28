@@ -13,6 +13,7 @@ const baseState: PreviewState = {
   pendingChange: false,
   notice: null,
   problems: [],
+  untrusted: [],
   crashed: false,
   keepPlace: true,
   start: null,

@@ -407,16 +407,6 @@ describe('MenuBar', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   })
 
-  it('links the companion dialog to its setup guide', async () => {
-    renderInApp(<MenuBar />, createHarness())
-    await userEvent.click(screen.getByRole('button', { name: /Companion/ }))
-    const link = await screen.findByRole('link', { name: 'Setup guide' })
-    expect(link.getAttribute('href')).toBe(
-      'https://github.com/jeremyckahn/rpg-studio/blob/main/docs/user-guide/ai-companion.md',
-    )
-    expect(link.getAttribute('target')).toBe('_blank')
-  })
-
   it('starts a new project from File > New project', async () => {
     const harness = createHarness()
     const newProject = vi.spyOn(harness.session, 'newProject')

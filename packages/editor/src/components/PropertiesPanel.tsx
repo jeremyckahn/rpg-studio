@@ -1,5 +1,12 @@
 import { Alert, Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import { MapEventSchema } from '@rpgstudio/core'
+import {
+  type AudioRef,
+  MAX_NOTES_LENGTH,
+  MapEventSchema,
+  SUPPORTED_TILE_SIZES,
+  type TileSize,
+  type Tilemap,
+} from '@rpgstudio/core'
 import { useState } from 'react'
 import { z } from 'zod'
 
@@ -158,6 +165,116 @@ const EventsJson = () => {
   return <EventsEditor key={`${map.id}:${canonical}`} initial={canonical} />
 }
 
+const AUDIO_FILE = /\.(?:ogg|m4a|mp3|wav)$/i
+
+/** A map's tileset, tile size, music and ambience: the same settings the assistant has. */
+const MapLook = ({ map }: { map: Tilemap }) => {
+  const dispatch = useAppDispatch()
+  const paths = useAppSelector((state) => state.assets.paths)
+  const tilesets = paths.filter((path) => /^img\/tilesets\/.+\.(?:png|gif|webp)$/i.test(path))
+  const sound = (tier: 'bgm' | 'bgs', label: string, current: AudioRef | undefined) => {
+    const names = paths
+      .filter((path) => path.startsWith(`audio/${tier}/`) && AUDIO_FILE.test(path))
+      .map((path) => path.slice(`audio/${tier}/`.length).replace(AUDIO_FILE, ''))
+    return (
+      <TextField
+        select
+        size="small"
+        label={label}
+        value={current?.name ?? ''}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        onChange={(event) => {
+          const name = event.target.value
+          dispatch(
+            projectActions.setMapProps({
+              mapId: map.id,
+              // Another tune keeps the volume and pitch that were set for the map.
+              [tier]: name ? { volume: 90, pitch: 100, ...current, name } : null,
+            }),
+          )
+        }}
+      >
+        <MenuItem value="">None</MenuItem>
+        {/* What is set stays listed even if its file is missing, so opening the menu loses nothing. */}
+        {[...new Set([...names, ...(current ? [current.name] : [])])].map((name) => (
+          <MenuItem key={name} value={name}>
+            {name}
+          </MenuItem>
+        ))}
+      </TextField>
+    )
+  }
+  return (
+    <>
+      <TextField
+        select
+        size="small"
+        label="Tileset"
+        value={map.tileset}
+        onChange={(event) => {
+          dispatch(projectActions.setMapProps({ mapId: map.id, tileset: event.target.value }))
+        }}
+      >
+        {[...new Set([...tilesets, map.tileset])].map((path) => (
+          <MenuItem key={path} value={path}>
+            {path.replace('img/tilesets/', '')}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        select
+        size="small"
+        label="Tile size"
+        value={map.tileSize}
+        onChange={(event) => {
+          const tileSize = Number(event.target.value) as TileSize
+          dispatch(projectActions.setMapProps({ mapId: map.id, tileSize }))
+        }}
+      >
+        {SUPPORTED_TILE_SIZES.map((size) => (
+          <MenuItem key={size} value={size}>
+            {size} px
+          </MenuItem>
+        ))}
+      </TextField>
+      {sound('bgm', 'Music', map.bgm)}
+      {sound('bgs', 'Ambience', map.bgs)}
+    </>
+  )
+}
+
+const NotesInner = ({ stored }: { stored: string }) => {
+  const dispatch = useAppDispatch()
+  const [text, setText] = useState(stored)
+  return (
+    <TextField
+      multiline
+      minRows={3}
+      maxRows={14}
+      value={text}
+      placeholder="Story, plans, what each switch is for…"
+      helperText="For you and the assistant. Not part of the exported game."
+      onChange={(event) => {
+        setText(event.target.value)
+      }}
+      onBlur={() => {
+        if (text !== stored) dispatch(projectActions.updateMeta({ changes: { notes: text } }))
+      }}
+      slotProps={{ htmlInput: { 'aria-label': 'Design notes', maxLength: MAX_NOTES_LENGTH } }}
+    />
+  )
+}
+
+/** The project's design notes. Keyed by what is stored, so Undo and the assistant show up. */
+const Notes = () => {
+  const stored = useAppSelector((state) => state.project.data.meta.notes ?? '')
+  return (
+    <Section title="Design notes">
+      <NotesInner key={stored} stored={stored} />
+    </Section>
+  )
+}
+
 /** Properties of the selected map and of the project's starting point. */
 export const PropertiesPanel = () => {
   const dispatch = useAppDispatch()
@@ -236,9 +353,7 @@ export const PropertiesPanel = () => {
           {resizeRefusal?.mapId === map.id ? (
             <Alert severity="warning">{resizeRefusal.message}</Alert>
           ) : null}
-          <Typography variant="caption" color="text.secondary">
-            Tileset: {map.tileset} · {map.tileSize}px tiles
-          </Typography>
+          <MapLook map={map} />
         </Section>
       ) : null}
 
@@ -303,6 +418,7 @@ export const PropertiesPanel = () => {
       </Section>
 
       <EventsJson />
+      <Notes />
     </Box>
   )
 }

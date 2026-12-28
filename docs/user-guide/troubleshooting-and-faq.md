@@ -72,6 +72,10 @@ Read the first line: it gives a path such as `events.0.pages.0.commands.1.volume
 
 It lists what an export would also refuse: a plugin that is enabled but missing or invalid, or a map whose tileset is not in the project. Fix it and the game starts by itself. See [Playing Your Game in the Editor](playtesting.md#when-the-game-cannot-start).
 
+### The Play tab asks whether to run plugins
+
+The project contains plugin code you have not run before, or its files changed. See [When it asks about plugins](playtesting.md#when-it-asks-about-plugins).
+
 ### The game stopped when I clicked elsewhere
 
 That is on purpose: a game that cannot hear the keyboard pauses to save effort. Click the game, or press Enter, to continue.
@@ -94,9 +98,13 @@ Press a key or tap once (browsers block audio until you interact). Check the fil
 
 The game shows an on-screen D-pad and **A** button on touch devices. If they are not showing, the device did not report a touch screen. See [Mobile and Touch](mobile-and-touch.md).
 
-## AI companion
+## AI assistant
 
-See [AI Companion](ai-companion.md#troubleshooting-the-connection).
+See [AI Assistant](ai-assistant.md#troubleshooting).
+
+### Do I need the AI assistant?
+
+No. It is optional, and nothing is sent anywhere unless you connect a model.
 
 ## Still stuck?
 

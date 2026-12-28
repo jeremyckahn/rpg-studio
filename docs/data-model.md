@@ -117,7 +117,7 @@ shipping and tooling.
 
 `format: 'rpgstudio-project'`, `formatVersion: 1`, `name`, `startMapId`, `startX`, `startY`,
 `startDirection` (default `down`), `startParty: Id[]`, `startGold`, `plugins: PluginId[]`,
-`switchNames`, `variableNames` (id-string → label).
+`switchNames`, `variableNames` (id-string → label), optional `notes` (design notes, ≤ `MAX_NOTES_LENGTH` characters; stripped from exports).
 
 ### `ProjectSchema`
 
@@ -185,12 +185,21 @@ height (≤ 512), pixels: int[] }`, row-major indices, every index within the pa
   metadata `DEFAULT_TILES` (ids 1–16: Grass, Dirt, Water, Sand, Stone floor, Wall, Tree,
   Flowers, Wood floor, Door, Bridge, Lava, Snow, Cobblestone, Chest, Pit).
 
+- `drawFrames` and friends (`draw.ts`): `DrawOpSchema` operations (shapes, lines, pixel rows, copies, effects) that turn a palette and a list of
+  instructions into frames. It is how the assistant draws.
+- `mapImage.ts` renders a map to RGBA without a GPU, for the assistant's map view.
+
+### Synthesised sound (`audio/`)
+
+`notation.ts` parses note text (`C4 E4:2 R [C3 E3]`), `synth.ts` renders tracks and effects to samples, and `wav.ts` writes 16-bit WAV. Pure and
+deterministic, so results can be tested without a sound card.
+
 ## 10. Wire and action schemas
 
-Project-editing actions are in `schemas/actions.ts` and the companion protocol is in
-`schemas/protocol.ts`. They are documented where they are used: actions in
-[editor.md](editor.md#project-actions), the protocol in
-[companion-protocol.md](companion-protocol.md).
+Project-editing actions are in `schemas/actions.ts` and the console API's queries in
+`schemas/query.ts`. They are documented where they are used: actions in
+[editor.md](editor.md#project-actions), queries in
+[ai-assistant.md](ai-assistant.md#8-the-console-api).
 
 ## 11. Changing the data model
 

@@ -20,7 +20,7 @@ Only the file's own name is used; folders in the name are dropped. **Adding a fi
 
 Assets are listed by folder. **Double-click** a `.png` or `.piskel` file to edit it in the [Sprite Editor](sprite-editor.md). Other file types just show their path.
 
-There is no button to delete or rename an asset yet. To remove one, delete it from the project folder and re-open the project. Assets are saved with the project; see [Projects and Saving](projects-and-saving.md).
+There is no button to delete or rename an asset yet. To remove one, delete it from the project folder and re-open the project, or ask the [AI assistant](ai-assistant.md). Assets are saved with the project; see [Projects and Saving](projects-and-saving.md).
 
 ### Audio formats
 
@@ -49,12 +49,10 @@ The default tileset is `img/tilesets/basic.png`: 16 tiles of 16×16 pixels in tw
 
 ### Using your own tileset
 
-The editor does not yet let you pick a different tileset per map from a menu. Two ways to use your own art:
+1. Add your image (for example `town.png`) as a **Tileset image**.
+2. Open the map, and choose it under **Tileset** in the **Properties** panel. Set the **Tile size** to match.
 
-1. **Replace the default.** Add a **Tileset image** named exactly `basic.png`. It replaces the default, and every map using it updates immediately. Keep the map's tile size matching.
-2. **Edit the map file.** Add your image (for example `town.png`) as a Tileset image, save the project to a folder, and change the `"tileset"` value in `maps/map-001.json` to `img/tilesets/town.png`, then re-open the project.
-
-You can also paint over the default tileset yourself: double-click `basic.png` in the Assets browser to edit it in the [Sprite Editor](sprite-editor.md); saving it updates the map the moment you switch back.
+Or change the default: a **Tileset image** named exactly `basic.png` replaces it, and every map that uses it updates at once. You can also double-click `basic.png` in the Assets browser to paint over it in the [Sprite Editor](sprite-editor.md).
 
 ## Character sheets
 

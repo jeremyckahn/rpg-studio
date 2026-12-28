@@ -1,0 +1,30 @@
+{
+  "name": "@rpgstudio/harness",
+  "version": "0.1.0",
+  "description": "Provider-neutral AI agent harness: model providers, tool calling, the agent loop and context compaction.",
+  "license": "CC-BY-NC-SA-4.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@rpgstudio/core": "workspace:*",
+    "zod": "^4.6.5"
+  }
+}

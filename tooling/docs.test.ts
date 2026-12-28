@@ -3,7 +3,6 @@ import { dirname, join, relative, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { CLOSE } from '../packages/companion-bridge/src/server.ts'
 import {
   CAPABILITIES,
   COMMAND_CODES,
@@ -181,21 +180,21 @@ describe('package maps', () => {
 
 describe('docs list what the code defines', () => {
   const editor = read('docs/editor.md')
-  const protocol = read('docs/companion-protocol.md')
+  const assistant = read('docs/ai-assistant.md')
   const dataModel = read('docs/data-model.md')
   const plugins = read('docs/plugins.md')
   const agents = read('AGENTS.md')
 
   it('documents every project action', () => {
     const types = ProjectActionSchema.options.map((option) => option.shape.type.value)
-    expect(types).toHaveLength(16)
+    expect(types).toHaveLength(17)
     expect(types.filter((type) => !editor.includes(`\`${type}\``))).toEqual([])
   })
 
-  it('documents every companion query and schema name', () => {
+  it('documents every console query and schema name', () => {
     const queries = QuerySchema.options.map((option) => option.shape.type.value)
-    expect(queries.filter((type) => !protocol.includes(`\`${type}\``))).toEqual([])
-    expect(SCHEMA_NAMES.filter((name) => !protocol.includes(name))).toEqual([])
+    expect(queries.filter((type) => !assistant.includes(`\`${type}\``))).toEqual([])
+    expect(SCHEMA_NAMES.filter((name) => !assistant.includes(name))).toEqual([])
   })
 
   it('documents every event command and its compact code', () => {
@@ -212,10 +211,19 @@ describe('docs list what the code defines', () => {
     expect(CAPABILITIES.filter((capability) => !plugins.includes(`\`${capability}\``))).toEqual([])
   })
 
-  it('documents every companion close code', () => {
-    const codes = Object.values(CLOSE)
-    // Tolerant of Prettier re-aligning table columns.
-    expect(codes.filter((code) => !new RegExp(`\\|\\s*${code}\\s*\\|`).test(protocol))).toEqual([])
+  it('documents every assistant tool', () => {
+    const directory = join(root, 'packages/editor/src/ai')
+    const sources = [
+      'guides.ts',
+      ...readdirSync(join(directory, 'tools')).map((name) => `tools/${name}`),
+    ]
+    const tools = sources.flatMap((name) =>
+      [...readFileSync(join(directory, name), 'utf8').matchAll(/^ +name: '([a-z_]+)',$/gm)].map(
+        (m) => m[1] ?? '',
+      ),
+    )
+    expect(tools.length).toBeGreaterThan(25)
+    expect(tools.filter((name) => !assistant.includes(`\`${name}\``))).toEqual([])
   })
 
   it('documents every root script', () => {

@@ -12,7 +12,7 @@ You can install the editor as an app (Chrome: the install icon in the address ba
 
 ## 2. Look around
 
-- The **top bar** has the **File**, **Edit** and **View** menus, undo and redo, and the companion status.
+- The **top bar** has the **File**, **Edit** and **View** menus, undo and redo, and the **Assistant** button.
 - The **Map** tab is where you paint. The **Tools** panel lists your maps, layers and tileset; the **Properties** panel has map settings and the event list.
 - The **Database** tab holds actors, items and the rest; **Sprite Editor** is for pixel art.
 
@@ -67,6 +67,7 @@ Use **File ▸ Save** (Ctrl+S) to write the project into a folder on your comput
 
 ## Where next
 
+- Let an AI model help, or do all of the above for you: [AI Assistant](ai-assistant.md)
 - Draw your own art: [Sprite Editor](sprite-editor.md)
 - Add music and sound: [Assets](assets.md)
 - Script doors, chests and cutscenes: [Events](events.md)

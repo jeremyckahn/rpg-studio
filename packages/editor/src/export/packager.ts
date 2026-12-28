@@ -197,7 +197,9 @@ export const findGameProblems = (project: Project, assets: AssetReader): readonl
  * Authoring sources and editor-only code are left out.
  */
 export const buildExportEntries = ({ project, assets, engine }: ExportInput): ExportResult => {
-  const dataFiles = projectToFiles(project)
+  // The author's design notes are for making the game, and may spoil it: they do not ship.
+  const { notes: _notes, ...meta } = project.meta
+  const dataFiles = projectToFiles({ ...project, meta })
   const classified = classifyAssets(assets.list())
   const plugins = collectPlugins(project, assets)
 

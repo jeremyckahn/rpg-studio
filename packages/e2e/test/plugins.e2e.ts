@@ -150,3 +150,77 @@ test.describe('plugins in exported games', () => {
     )
   })
 })
+
+test.describe('plugins in the Play tab', () => {
+  const allow = (page: Page) => page.getByRole('button', { name: 'Trust and run' })
+
+  test('asks before it runs the plugins of an imported project, and once only', async ({
+    studio,
+    page,
+  }) => {
+    await importWithPlugins(studio, ['acme.badge'], PLUGIN_FILES)
+    await page.getByRole('tab', { name: 'Play' }).click()
+    await expect(page.getByText('Run this project’s plugins?')).toBeVisible()
+    await expect(page.getByText('Badge (acme.badge)')).toBeVisible()
+    expect(await studio.preview()).toMatchObject({ status: 'untrusted', game: null })
+    await expect(page.locator('body')).not.toHaveAttribute('data-plugin', /.*/)
+
+    await allow(page).click()
+    await expect(page.locator('body')).toHaveAttribute(
+      'data-plugin',
+      'acme.badge: hello from shared',
+    )
+    await expect.poll(async () => (await studio.preview()).status).toBe('running')
+
+    // The same code after a reload of the page and another import: already answered.
+    await studio.open()
+    await importWithPlugins(studio, ['acme.badge'], PLUGIN_FILES)
+    await studio.openPlay()
+    await expect(page.locator('body')).toHaveAttribute('data-plugin', /acme\.badge/)
+  })
+
+  test('asks again when the code is different, also while a game is running', async ({
+    studio,
+    page,
+  }) => {
+    await importWithPlugins(studio, ['acme.badge'], PLUGIN_FILES)
+    await page.getByRole('tab', { name: 'Play' }).click()
+    await allow(page).click()
+    await expect.poll(async () => (await studio.preview()).status).toBe('running')
+
+    await importWithPlugins(studio, ['acme.badge'], {
+      ...PLUGIN_FILES,
+      'plugins/acme.badge/engine.js': `export default {
+        initialize() {
+          document.body.setAttribute('data-changed-plugin', 'ran')
+        },
+      }`,
+    })
+    // Using the menu paused the old game; going on with it is what would run the new code.
+    await page.getByRole('button', { name: 'Resume the game' }).click()
+    await expect(allow(page)).toBeVisible()
+    expect((await studio.preview()).status).toBe('untrusted')
+    await expect(page.locator('body')).not.toHaveAttribute('data-changed-plugin', /.*/)
+  })
+
+  test('starts without asking once the plugin is turned off', async ({ studio, page }) => {
+    await importWithPlugins(studio, ['acme.badge'], PLUGIN_FILES)
+    await page.getByRole('tab', { name: 'Play' }).click()
+    await expect(allow(page)).toBeVisible()
+    await studio.dispatch({ type: 'project/updateMeta', payload: { changes: { plugins: [] } } })
+    await expect.poll(async () => (await studio.preview()).status).toMatch(/running|paused/)
+    await expect(allow(page)).toBeHidden()
+    await expect(page.locator('body')).not.toHaveAttribute('data-plugin', /.*/)
+  })
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    test('the question fits and can be answered', async ({ studio, page }) => {
+      await importWithPlugins(studio, ['acme.badge'], PLUGIN_FILES)
+      await page.getByRole('tab', { name: 'Play' }).click()
+      await allow(page).tap()
+      await expect(page.locator('body')).toHaveAttribute('data-plugin', /acme\.badge/)
+    })
+  })
+})

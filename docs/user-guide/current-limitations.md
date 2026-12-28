@@ -9,17 +9,17 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 
 ## Maps
 
-- No control to choose a different **tileset** for a map from the editor; use your own art by replacing `basic.png` or editing the map file ([Assets](assets.md#using-your-own-tileset)). New maps always start on the default tileset, whose tiles are 16 pixels.
-- The Collision tool only toggles solid cells; **one-way ledges** need a hand-edited map file or an AI agent.
+- **New maps** always start on the default tileset, whose tiles are 16 pixels; choose another in the **Properties** panel afterwards.
+- The Collision tool only toggles solid cells; **one-way ledges** need a hand-edited map file or the AI assistant.
 - No map events panel or visual placement: events are written as JSON ([Events](events.md)).
-- No auto-tiling, copy and paste, or rectangle and ellipse tools. (Flood fill and an AI agent's rectangle fill do exist.)
+- No auto-tiling, copy and paste, or rectangle and ellipse tools. (Flood fill exists, and the AI assistant can fill rectangles.)
 
 ## Events and game systems
 
 - **No battles.** The database has enemies, skills, items and classes, but there is no battle system yet.
 - No menus, inventory or equipment screens, shops, or a save/load screen in the player.
 - Events have commands for **messages, switches, variables, map transfers, sound and music, waiting and branches**. Not yet: giving or taking items or gold, changing the party, moving or turning events, showing pictures, choices ("Yes / No"), loops, and labels.
-- Switch and variable **names** can only be set by editing `project.json`.
+- Switch and variable **names** can only be set by editing `project.json`, or by the AI assistant.
 - The game view is **20×15 tiles**, the same in portrait and landscape.
 
 ## The Play tab
@@ -33,12 +33,20 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 ## Art and sound
 
 - **Sprite Editor:** there is no "new sprite" command; start from an existing PNG. Each frame can be at most 1024×1024 pixels; larger images cannot be opened.
-- No way to delete or rename an asset inside the editor.
-- Audio playback is verified with automated mocks, not exhaustively on every browser; if a browser misbehaves, [report it](https://github.com/jeremyckahn/rpg-studio/issues).
+- No button to delete or rename an asset inside the editor (the AI assistant can).
+- Audio playback is tested in Chromium only; if another browser misbehaves, [report it](https://github.com/jeremyckahn/rpg-studio/issues).
 
 ## Plugins
 
 - The editor does not yet auto-load a project's `plugins/<id>/editor.js`; game-side plugins work. See [Plugins](plugins.md#what-works-today).
+
+## AI assistant
+
+- You need your own model: RPG Studio does not include one. It must support tools, and its provider must allow use from web pages.
+- The chat is not saved; it is gone when you reload the page.
+- It has the same limits as the editor and engine: it cannot add battles or menus, except as [plugins](plugins.md) it writes.
+- Its test plays do not run plugins, and it cannot hear the music it writes.
+- External agents can no longer connect to the editor; the earlier "companion bridge" has been removed.
 
 ## Mobile
 

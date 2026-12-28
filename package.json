@@ -29,7 +29,6 @@
   },
   "scripts": {
     "dev": "pnpm --filter @rpgstudio/engine build && pnpm --filter @rpgstudio/editor dev",
-    "dev:companion": "pnpm --filter @rpgstudio/companion-bridge dev",
     "build": "pnpm -r run build",
     "build:app": "pnpm --filter @rpgstudio/editor build:app",
     "prepack": "pnpm build && pnpm build:app && rm -rf dist && cp -R packages/editor/dist-app dist",

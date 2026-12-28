@@ -37,14 +37,14 @@ Default environment is Node. Component tests start with `// @vitest-environment 
 
 ## 3. What lives where
 
-| Package          | Test files (see each directory for the full list)                                                                                                                                                   | Notable                                                                                                   |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| core             | `schemas`, `actions`, `protocol`, `events`, `math`, `plugins`, `pixel`, `project`                                                                                                                   | Zod accept/reject tables; plugin lifecycle/sandbox; PNG codec incl. every filter; project file round trip |
-| engine           | `movement`, `events`, `headless`, `saveload`, `renderer`, `audio`, `pixiSound`, `player`, `touchControls`, `plugins`, `playerBundle`                                                                | Headless simulation; no-GPU renderer maths; mocked `@pixi/sound`; builds the real player bundle           |
-| editor           | `projectOps`, `store`, `canvas`, `export`, `project`, `session`, `pixelPal`, `pixelPalPlugin`, `bridge`, `plugins`, `columns`, `components`, `gestures`, `pwa`, `e2e/companion.e2e`                 | Pure ops; store/undo; Pixel Pal bridge security; jsdom component tests; end-to-end bridge                 |
-| companion-bridge | `server`                                                                                                                                                                                            | Real sockets: handshake, routing, security, agent library                                                 |
-| tooling          | `docs`, `user-guide`                                                                                                                                                                                | Keeps these documents true                                                                                |
-| e2e              | `app-shell`, `map-*`, `properties-panel`, `undo-redo`, `database`, `assets`, `sprite-editor`, `project-files`, `import-export`, `exported-game`, `preview`, `plugins`, `companion`, `mobile`, `pwa` | Playwright against the built editor, an exported game and a real relay; see §7                            |
+| Package | Test files (see each directory for the full list)                                                                                                                                                                                     | Notable                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| core    | `schemas`, `actions`, `query`, `draw`, `audio`, `events`, `math`, `plugins`, `pixel`, `project`                                                                                                                                       | Zod accept/reject tables; plugin lifecycle/sandbox; PNG codec incl. every filter; project file round trip   |
+| engine  | `movement`, `events`, `headless`, `playtest`, `saveload`, `renderer`, `audio`, `pixiSound`, `player`, `touchControls`, `plugins`, `playerBundle`                                                                                      | Headless simulation; no-GPU renderer maths; mocked `@pixi/sound`; builds the real player bundle             |
+| editor  | `projectOps`, `store`, `canvas`, `export`, `project`, `session`, `pixelPal`, `pixelPalPlugin`, `scripting`, `aiTools`, `assistant`, `assistantPanel`, `mapLook`, `plugins`, `pluginTrust`, `columns`, `components`, `gestures`, `pwa` | Pure ops; store/undo; Pixel Pal bridge security; jsdom component tests; the assistant with a scripted model |
+| harness | `tool`, `openai`, `anthropic`, `agent`                                                                                                                                                                                                | Recorded wire formats, odd servers, the loop, stopping, compaction                                          |
+| tooling | `docs`, `user-guide`                                                                                                                                                                                                                  | Keeps these documents true                                                                                  |
+| e2e     | `app-shell`, `map-*`, `properties-panel`, `undo-redo`, `database`, `assets`, `sprite-editor`, `project-files`, `import-export`, `exported-game`, `preview`, `plugins`, `ai-assistant`, `mobile`, `pwa`                                | Playwright against the built editor, an exported game and a scripted AI model; see §7                       |
 
 ## 4. Fixtures and helpers
 
@@ -54,7 +54,7 @@ Default environment is Node. Component tests start with `// @vitest-environment 
   page depends on switch 1, and a touch "Door" to a cellar map).
 - **editor:** `test/helpers.ts`: `sampleProject()` (two maps, a door event transferring between them) and
   `recorder`; `test/render.tsx`: `createHarness(panels?)` and `renderInApp(ui, harness?)` build a real store,
-  asset store, session and companion client from fakes.
+  asset store, session and assistant from fakes.
 - **`recorder<T>()`** collects values _without mutating an array in test code_ (it wraps `vi.fn`). Use it instead of
   `const seen = []; fn(x => seen.push(x))`, which `functional/immutable-data` rejects.
 
@@ -119,8 +119,8 @@ in four parallel shards balanced by time (`packages/e2e/support/timings.json`); 
 | `import-export`    | Download project zip, import (round trip, invalid, hostile and foreign archives), export game (contents, escaping, left-out files, engine errors)                                                                                                                                             |
 | `exported-game`    | An exported game served over HTTP and played: messages, NPCs, variables and branches, solid cells, doors between maps, autorun, error screens, desktop vs phone controls, requests made                                                                                                       |
 | `preview`          | The Play tab: opening starts the game, keys and events, doors, pause and resume (button, Esc, Enter), the automatic pauses (focus, hidden tab), a project that cannot be played, restart, Ctrl+Z over the game, the phone layout and touch pad                                                |
-| `plugins`          | Plugins in an export: shared and engine heads ship and run, the editor head is stripped and never requested, every export refusal                                                                                                                                                             |
-| `companion`        | The connect dialog, tokens, origins, retry and reconnect, and a real agent reading and editing the live editor (batches, refusals, assets, the reference demo)                                                                                                                                |
+| `plugins`          | Plugins in an export: shared and engine heads ship and run, the editor head is stripped and never requested, every export refusal; the Play tab asks before running them                                                                                                                      |
+| `ai-assistant`     | Connecting a model; building a playable game from one message (art, music, map, events, test run) and playing it, music included; undo and revert; approvals and refusals; a wrong key; stop and continue; key storage; the sprite editor's notice; a phone                                   |
 | `mobile`           | The compact layout (bottom sheet, orientation), touch painting, tools by touch, two-finger pan and pinch                                                                                                                                                                                      |
 | `pwa`              | Manifest and icons, service worker install, the editor (and export, and Pixel Pal) working offline                                                                                                                                                                                            |
 
@@ -132,7 +132,7 @@ in four parallel shards balanced by time (`packages/e2e/support/timings.json`); 
 - **Fresh state per test.** Each test gets a new browser context, so a new project, empty storage and no service worker; the
   `studio` fixture has already booted the editor.
 - **Console errors fail tests.** The automatic `problems` fixture fails any test during which the page threw or logged an error.
-- **Real collaborators.** The companion tests start the real relay and connect the reference agent library; the game tests
+- **Real collaborators.** The game tests
   export from the editor, unzip the download and serve it from a local HTTP server; the folder tests give the editor a real
   `FileSystemDirectoryHandle` from the browser's private file system by stubbing only the picker.
 - **Known bugs are `test.fixme`**, each with a comment naming the cause and when to turn it into a plain test. They show up as
@@ -145,7 +145,8 @@ Most browser-only behaviour is now covered by the end-to-end suite (§7). What i
 | Area                                                  | Why                                                     | How it was verified                                                                                                                             |
 | ----------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | What the canvas shows, pixel by pixel                 | Software GL differs from a GPU; no stored images        | The end-to-end tests prove the picture changes (and is restored) and that every action reaches the project; the look of tiles is checked by eye |
-| Real audio playback, `@pixi/sound` streaming switch   | Needs a browser audio stack                             | **Not verified**, mocks only                                                                                                                    |
+| Sound beyond "the music plays"                        | Needs ears                                              | One end-to-end test sees streamed music advance in Chromium; effects, ducking and other browsers use mocks                                      |
+| Real AI models                                        | Cost, keys, and answers that vary                       | **By hand.** Tests use scripted models; see [ai-assistant.md §7](ai-assistant.md#7-testing)                                                     |
 | The real folder picker dialog                         | Native browser UI                                       | The editor's save and open code runs against real directory handles from the private file system; only the picker is stubbed                    |
 | The service worker update prompt (`UpdateNotice`)     | Needs two deployed versions                             | The prompt is covered by component tests; install and offline use are end-to-end tested                                                         |
 | True touch hardware, and browsers other than Chromium | The suite runs desktop Chromium and its phone emulation | Touch gestures are tested with synthetic touch events; Firefox and Safari are reached only through the no-folder-picker path                    |
@@ -159,7 +160,7 @@ of the canvas, sound, a real phone):
 2. Double-click `basic.png` in the asset browser; draw; **Save to project**; switch to Map and confirm tiles updated with no reload.
 3. File ▸ Export game; unzip; serve the folder statically (`python3 -m http.server`) and open it: the map renders, arrow keys
    move, Enter talks to an NPC. Check the console for errors.
-4. `pnpm dev:companion`, **Companion** ▸ Connect in the editor, then `pnpm --filter @rpgstudio/companion-bridge demo`.
+4. **Assistant** ▸ connect a real model, ask for a small game, and play it. Look for refused tool calls in the chat.
 5. `pnpm build && pnpm build:app`, serve `packages/editor/dist-app`, check the console and the Application tab for the service worker.
 6. Mobile: set the browser pane to the Mobile preset (375x812, then rotate to 812x375). Check that the bottom navigation switches sections, a tap paints one tile, two fingers pan and pinch-zoom without painting, and an exported game shows the D-pad and A button with the game above them in portrait. Playing an exported game on a real phone is the only check of true touch input; synthetic pointer events do not go through the browser's touch pipeline.
 
@@ -170,4 +171,4 @@ resizes shift them), and restart the Vite dev server after updating the `pixel-p
 
 `tooling/docs.test.ts` fails when documentation drifts from the code (broken links or anchors, a repository path in
 backticks that no longer exists, a package without an `AGENTS.md`, or a project action / query / schema name / event command /
-capability / close code that the docs must list but do not). If it fails after your change, update the docs; that is the point.
+capability that the docs must list but do not). If it fails after your change, update the docs; that is the point.

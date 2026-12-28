@@ -1,7 +1,7 @@
 # RPG Studio
 
 An open-source, web-native, PWA-first alternative to RPG Maker, engineered for
-authoring by both human creators and external AI agents.
+authoring by hand, with an optional AI assistant, or any mix of the two.
 
 **Try it:** <https://rpg-studio.com> · **User guide:** [`docs/user-guide`](docs/user-guide/README.md)
 
@@ -25,17 +25,17 @@ authoring by both human creators and external AI agents.
 
 ## Packages
 
-| Package                                                    | Purpose                                                                           |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [`@rpgstudio/core`](packages/core)                         | Zod schemas, plugin manager, typed event bus, grid math, A\*, RNG                 |
-| [`@rpgstudio/engine`](packages/engine)                     | ECS runtime, headless simulation harness, PixiJS renderer, audio                  |
-| [`@rpgstudio/editor`](packages/editor)                     | React/MUI authoring shell, Redux store, map canvas, Pixel Pal bridge, export, PWA |
-| [`@rpgstudio/companion-bridge`](packages/companion-bridge) | Local WebSocket companion server and reference AI agent runner                    |
-| [`@rpgstudio/e2e`](packages/e2e)                           | Playwright end-to-end tests of the built editor, an exported game and the bridge  |
+| Package                                  | Purpose                                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`@rpgstudio/core`](packages/core)       | Zod schemas, plugin manager, typed event bus, grid math, A\*, RNG                      |
+| [`@rpgstudio/engine`](packages/engine)   | ECS runtime, headless simulation harness, PixiJS renderer, audio                       |
+| [`@rpgstudio/editor`](packages/editor)   | React/MUI authoring shell, Redux store, map canvas, Pixel Pal bridge, export, PWA      |
+| [`@rpgstudio/harness`](packages/harness) | AI agent harness: Anthropic and OpenAI-compatible providers, tool calls, agent loop    |
+| [`@rpgstudio/e2e`](packages/e2e)         | Playwright end-to-end tests of the built editor, an exported game and the AI assistant |
 
 ## Documentation
 
-- **[User guide](docs/user-guide/README.md)**: how to use the app: maps, events, sprites, exporting, mobile, the AI companion. The app links to it from the **?** button.
+- **[User guide](docs/user-guide/README.md)**: how to use the app: maps, events, sprites, exporting, mobile, the AI assistant. The app links to it from the **?** button.
 - [`AGENTS.md`](AGENTS.md): start here if you are an AI agent or new to the codebase (commands, rules, gotchas).
 - [`docs/`](docs/README.md): architecture, the decision log, the data model, per-area guides, extension recipes, testing, deployment and troubleshooting.
 - Each package has its own `AGENTS.md` with a file map and local rules.
@@ -49,13 +49,13 @@ pnpm install
 pnpm dev          # builds the engine player, then starts the editor dev server
 ```
 
-## AI agents
+## AI assistant
 
-An agent can drive the editor over a local WebSocket: read maps and the
-database, fetch JSON Schemas, place tiles, create records and generate pixel
-art, with every action validated and each request undoable in one step. See
-[`@rpgstudio/companion-bridge`](packages/companion-bridge) for the protocol and
-its security model, and `pnpm dev:companion` to try it.
+The editor is a complete tool on its own, and an optional AI harness. Give it an endpoint and a key (Claude, OpenAI,
+OpenRouter, a local Ollama or LM Studio, or anything that speaks those formats) and a chat panel can use every part of it:
+maps, events, the database, pixel art, music, plugins, test plays and export. Every edit is validated like a person's, each request
+is one undo step, and requests go straight from the browser to the chosen endpoint. See the
+[user guide](docs/user-guide/ai-assistant.md) and [how it works](docs/ai-assistant.md).
 
 ## Scripts
 

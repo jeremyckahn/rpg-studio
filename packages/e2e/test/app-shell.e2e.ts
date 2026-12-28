@@ -20,7 +20,7 @@ test.describe('app shell', () => {
     await expect(page.getByRole('complementary', { name: 'Asset browser' })).toBeVisible()
     await expect(page.getByText('Maps', { exact: true })).toBeVisible()
     await expect(page.getByText('Layers', { exact: true })).toBeVisible()
-    await expect(page.getByText('Tileset', { exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: /^Tileset / })).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'right panels' })).toBeVisible()
     await expect(page.getByText('Game start')).toBeVisible()
     await expect(page.getByText('Events (JSON)')).toBeVisible()
@@ -29,9 +29,9 @@ test.describe('app shell', () => {
   test('hides the map-only panels on other workspaces', async ({ page }) => {
     await page.getByRole('tab', { name: 'Database' }).click()
     await expect(page.getByRole('complementary', { name: 'right panels' })).toBeHidden()
-    await expect(page.getByText('Tileset', { exact: true })).toBeHidden()
+    await expect(page.getByRole('img', { name: /^Tileset / })).toBeHidden()
     await page.getByRole('tab', { name: 'Map' }).click()
-    await expect(page.getByText('Tileset', { exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: /^Tileset / })).toBeVisible()
   })
 
   test('announces a new project in a toast that can be dismissed', async ({ studio }) => {

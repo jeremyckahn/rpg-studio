@@ -6,6 +6,7 @@ import { createAssetTextureProvider } from '@rpgstudio/engine/renderer'
 
 import { findGameProblems } from '../export/packager.ts'
 import { type FilesReadCapability } from '../plugins/editorHost.ts'
+import { type PluginTrust, UntrustedPluginsError } from '../plugins/pluginTrust.ts'
 import { type RootState } from '../store/index.ts'
 import { type PreviewHost } from './previewController.ts'
 import { createAssetUrls } from './previewAssets.ts'
@@ -36,8 +37,9 @@ export const createPreviewHost = (deps: {
     subscribe: (listener: () => void) => () => void
   }
   readonly read: FilesReadCapability
+  readonly trust: PluginTrust
 }): EditorPreviewHost => {
-  const { store, read } = deps
+  const { store, read, trust } = deps
   const urls = createAssetUrls(read.readBytes)
   const textures = createAssetTextureProvider({
     loadBlob: (path) => {
@@ -87,17 +89,15 @@ export const createPreviewHost = (deps: {
       const ids = project.meta.plugins
       // Plugin code is turned into modules, which the browser never frees, so unchanged plugins
       // are reused across reloads instead of being loaded again.
-      const signature = JSON.stringify(
-        ids.map((id) =>
-          read
-            .list()
-            .filter((path) => path.startsWith(`plugins/${id}/`))
-            .map((path) => [path, read.readText(path)]),
-        ),
-      )
+      const inspected = await trust.inspect(ids)
+      const untrusted = inspected.filter((plugin) => !trust.isTrusted(plugin))
+      if (untrusted.length > 0) throw new UntrustedPluginsError(untrusted)
+      const signature = JSON.stringify(inspected.map(({ fingerprint }) => fingerprint))
       if (pluginCache?.signature === signature) return pluginCache.plugins
+      // From the inspected copy, not the project: that is the code the user agreed to.
+      const files = new Map(inspected.flatMap((plugin) => Object.entries(plugin.files)))
       const plugins = await loadEnginePlugins(ids, (path) => {
-        const text = read.readText(path)
+        const text = files.get(path)
         return text === undefined
           ? Promise.reject(new Error(`${path} is missing`))
           : Promise.resolve(text)
@@ -105,6 +105,7 @@ export const createPreviewHost = (deps: {
       pluginCache = { signature, plugins }
       return plugins
     },
+    trustPlugins: trust.trust,
     dispose: () => {
       urls.dispose()
     },

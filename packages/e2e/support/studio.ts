@@ -41,7 +41,7 @@ export const SAVE = /^Save Ctrl\+S$/
 /** What `GET_PREVIEW_STATE` answers: whether the Play tab is open and what its game is doing. */
 export interface PreviewReport {
   readonly open: boolean
-  readonly status?: 'starting' | 'running' | 'paused' | 'failed'
+  readonly status?: 'starting' | 'running' | 'paused' | 'failed' | 'untrusted'
   readonly pausedFor?: readonly ('user' | 'focus' | 'hidden')[]
   readonly crashed?: boolean
   readonly keepPlace?: boolean

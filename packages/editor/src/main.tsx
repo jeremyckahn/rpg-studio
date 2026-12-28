@@ -2,18 +2,18 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './App.tsx'
-import { createCompanionClient } from './bridge/companionClient.ts'
-import { createCompanionHandler } from './bridge/handler.ts'
-import { createRPGStudioApi, installRPGStudioGlobal } from './bridge/global.ts'
+import { createAssistant } from './ai/assistant.ts'
 import { editorUiSlice } from './store/slices/editorUi.ts'
 import { createPanelRegistry } from './plugins/panelRegistry.ts'
 import { registerCorePlugins } from './plugins/corePlugins.ts'
 import { createEditorPluginHost } from './plugins/editorHost.ts'
+import { createPluginTrust } from './plugins/pluginTrust.ts'
 import { createPreviewHub } from './preview/previewHub.ts'
 import { createAssetStore } from './project/assetStore.ts'
 import { createProjectSession } from './project/session.ts'
 import { createEditorTextureProvider } from './project/textures.ts'
 import { createAppUpdater } from './pwa/register.ts'
+import { createRPGStudioApi, installRPGStudioGlobal } from './scripting/global.ts'
 import { createEditorStore } from './store/index.ts'
 
 const boot = async (): Promise<void> => {
@@ -26,15 +26,10 @@ const boot = async (): Promise<void> => {
   const session = createProjectSession({ handle, assets })
   session.newProject()
 
-  // The companion bridge: the editor dials out to a local server, and also answers
-  // `RPGStudio.query(...)` from the page itself. Both go through the same validating handler.
   const preview = createPreviewHub()
-  const handler = createCompanionHandler({ handle, assets, preview })
-  const companion = createCompanionClient({ handler })
-  companion.onStatus((status, error) => {
-    handle.store.dispatch(editorUiSlice.actions.companionStatusChanged({ status, error }))
-  })
-  installRPGStudioGlobal(window, createRPGStudioApi({ handle, assets, preview }, handler))
+  const pluginTrust = createPluginTrust(assets)
+  const assistant = createAssistant({ handle, session, preview, pluginTrust })
+  installRPGStudioGlobal(window, createRPGStudioApi({ handle, assets, preview }))
 
   const host = createEditorPluginHost({
     handle,
@@ -64,7 +59,7 @@ const boot = async (): Promise<void> => {
     <StrictMode>
       <App
         store={handle.store}
-        services={{ session, panels, textures, companion, updater, preview }}
+        services={{ session, panels, textures, assistant, updater, preview, pluginTrust }}
       />
     </StrictMode>,
   )

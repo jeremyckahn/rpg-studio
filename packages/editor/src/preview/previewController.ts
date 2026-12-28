@@ -8,6 +8,7 @@ import {
 } from '@rpgstudio/engine/player'
 import { type TextureProvider } from '@rpgstudio/engine/renderer'
 
+import { type PluginCode, UntrustedPluginsError } from '../plugins/pluginTrust.ts'
 import {
   type PauseReason,
   type RunEvent,
@@ -36,7 +37,9 @@ export interface PreviewHost {
   watch: (listener: () => void) => Unsubscribe
   /** Why this project cannot be played (the same list the exporter refuses with). */
   findProblems: (project: Project) => readonly string[]
+  /** Rejects with `UntrustedPluginsError` rather than run code the user has not agreed to. */
   loadPlugins: (project: Project) => Promise<Plugins>
+  trustPlugins: (plugins: readonly PluginCode[]) => void
   listFiles: () => readonly string[]
   readonly textures: TextureProvider
   readonly soundBackend: SoundBackend
@@ -48,8 +51,11 @@ export interface Notice {
 }
 
 export interface PreviewState {
-  /** `starting` until the first game is up; `failed` when none could be started. */
-  readonly phase: 'starting' | 'ready' | 'failed'
+  /**
+   * `starting` until the first game is up; `failed` when none could be started; `untrusted` while
+   * the project has plugins the user has not agreed to run.
+   */
+  readonly phase: 'starting' | 'ready' | 'failed' | 'untrusted'
   /** True only while the game is actually ticking. */
   readonly running: boolean
   readonly reasons: readonly PauseReason[]
@@ -59,6 +65,8 @@ export interface PreviewState {
   readonly notice: Notice | null
   /** Why the game cannot start (phase `failed`). */
   readonly problems: readonly string[]
+  /** The plugins to ask about (phase `untrusted`). */
+  readonly untrusted: readonly PluginCode[]
   /** The game threw while running; it stays paused until Restart. */
   readonly crashed: boolean
   readonly keepPlace: boolean
@@ -92,6 +100,8 @@ export interface PreviewController {
   send: (event: RunEvent) => void
   /** Starts the game again from the beginning, optionally from a new start (null clears it). */
   restart: (start?: PreviewStart | null) => Promise<void>
+  /** Runs the plugins in `untrusted` from now on, and starts the game. */
+  allowPlugins: () => void
   setKeepPlace: (keep: boolean) => void
   /**
    * Reads the game into `info` now. The readout is otherwise refreshed on a timer, so anything that
@@ -104,6 +114,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 const NO_PROBLEMS: readonly string[] = []
+const NO_PLUGINS: readonly PluginCode[] = []
 
 export const createPreviewController = (options: PreviewControllerOptions): PreviewController => {
   const {
@@ -121,6 +132,7 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
     pendingChange: false,
     notice: null,
     problems: NO_PROBLEMS,
+    untrusted: NO_PLUGINS,
     crashed: false,
     keepPlace: options.keepPlace ?? true,
     start: options.start ?? null,
@@ -139,6 +151,7 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
   let session: PlayerSession | null = null
   /** Bumped by every attach/detach, so work that finishes after a detach knows it is stale. */
   let epoch = 0
+  let beginnings = 0
   let stageElement: HTMLElement | null = null
   let appliedVersion = ''
   let reloadTimer: ReturnType<typeof setTimeout> | undefined
@@ -209,6 +222,29 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
     }
   }
 
+  /**
+   * Ends the running game, if any, and asks about the plugins. The old game does not go on
+   * meanwhile: this mostly happens because another project was opened, so it is the wrong one.
+   */
+  const askAboutPlugins = (untrusted: readonly PluginCode[]): void => {
+    stopPolling()
+    unwatchGame?.()
+    unwatchGame = null
+    session?.stop()
+    session = null
+    remembered = undefined
+    publish({
+      phase: 'untrusted',
+      untrusted,
+      problems: NO_PROBLEMS,
+      running: false,
+      pendingChange: false,
+      crashed: false,
+      notice: null,
+      info: null,
+    })
+  }
+
   const planReload = (): void => {
     clearTimeout(reloadTimer)
     reloadTimer = setTimeout(() => {
@@ -270,10 +306,13 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
       refreshInfo()
     } catch (error) {
       if (myEpoch === epoch) {
-        publish({
-          pendingChange: false,
-          notice: { severity: 'error', text: `Not reloaded. ${messageOf(error)}` },
-        })
+        if (error instanceof UntrustedPluginsError) askAboutPlugins(error.plugins)
+        else {
+          publish({
+            pendingChange: false,
+            notice: { severity: 'error', text: `Not reloaded. ${messageOf(error)}` },
+          })
+        }
       }
     } finally {
       reloading = false
@@ -283,7 +322,7 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
   }
 
   const onProjectChanged = (): void => {
-    if (state.phase === 'failed') {
+    if (state.phase === 'failed' || state.phase === 'untrusted') {
       clearTimeout(reloadTimer)
       reloadTimer = setTimeout(() => {
         void begin()
@@ -302,16 +341,27 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
     const stage = stageElement
     if (!stage) return
     const myEpoch = epoch
+    beginnings += 1
+    const mine = beginnings
+    /** The tab closed, or a newer attempt took over (an edit and a click can both start one). */
+    const stale = (): boolean => myEpoch !== epoch || mine !== beginnings
     // Read before anything is awaited, so an edit made while starting is noticed afterwards.
     const version = host.version()
     const project = host.getProject()
     const problems = host.findProblems(project)
     if (problems.length > 0) {
-      publish({ phase: 'failed', problems, notice: null, running: false })
+      publish({
+        phase: 'failed',
+        problems,
+        untrusted: NO_PLUGINS,
+        notice: null,
+        running: false,
+      })
       return
     }
     try {
       const plugins = await host.loadPlugins(project)
+      if (stale()) return
       const created = await createSession({
         root: stage,
         project: applyStart(project, state.start),
@@ -331,7 +381,7 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
           void sync()
         },
       })
-      if (myEpoch !== epoch) {
+      if (stale()) {
         created.stop()
         return
       }
@@ -339,12 +389,26 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
       appliedVersion = version
       remembered = undefined
       watchGame(created.game)
-      publish({ phase: 'ready', problems: NO_PROBLEMS, crashed: false, notice: null })
+      publish({
+        phase: 'ready',
+        problems: NO_PROBLEMS,
+        untrusted: NO_PLUGINS,
+        crashed: false,
+        notice: null,
+      })
       await sync()
       if (host.version() !== version) onProjectChanged()
     } catch (error) {
-      if (myEpoch === epoch) {
-        publish({ phase: 'failed', problems: [messageOf(error)], running: false })
+      if (!stale()) {
+        if (error instanceof UntrustedPluginsError) askAboutPlugins(error.plugins)
+        else {
+          publish({
+            phase: 'failed',
+            problems: [messageOf(error)],
+            untrusted: NO_PLUGINS,
+            running: false,
+          })
+        }
       }
     }
   }
@@ -366,6 +430,7 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
     run = initialRunState
     publish({
       phase: 'starting',
+      untrusted: NO_PLUGINS,
       running: false,
       reasons: reasonsNow(),
       pendingChange: false,
@@ -435,10 +500,17 @@ export const createPreviewController = (options: PreviewControllerOptions): Prev
         publish({ crashed: false, notice: null, pendingChange: false, reloads: state.reloads + 1 })
         await sync()
       } catch (error) {
-        if (myEpoch === epoch) {
-          publish({ notice: { severity: 'error', text: `Not restarted. ${messageOf(error)}` } })
-        }
+        if (myEpoch !== epoch) return
+        if (error instanceof UntrustedPluginsError) askAboutPlugins(error.plugins)
+        else publish({ notice: { severity: 'error', text: `Not restarted. ${messageOf(error)}` } })
       }
+    },
+    allowPlugins: () => {
+      if (state.phase !== 'untrusted') return
+      clearTimeout(reloadTimer)
+      host.trustPlugins(state.untrusted)
+      publish({ phase: 'starting', untrusted: NO_PLUGINS })
+      void begin()
     },
     setKeepPlace: (keep) => {
       publish({ keepPlace: keep })

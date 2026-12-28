@@ -174,6 +174,16 @@ describe('undo and redo', () => {
     expect(handle.store.getState().history.past).toHaveLength(HISTORY_LIMIT)
   })
 
+  it('makes going back to an earlier version a new change that can be undone', () => {
+    const handle = newStore()
+    const earlier = handle.store.getState().project.data
+    paint(handle, 0, 3)
+    handle.store.dispatch(projectActions.projectReverted(earlier))
+    expect(handle.store.getState().project).toEqual({ data: earlier, revision: 2 })
+    handle.store.dispatch(undo())
+    expect(tileAt(handle, 0)).toBe(3)
+  })
+
   it('clears history when a different project is loaded', () => {
     const handle = newStore()
     paint(handle, 0, 3)

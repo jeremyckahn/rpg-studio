@@ -9,7 +9,7 @@ Below about 900 px wide the editor switches to a **compact layout**:
 - The workspace (Map, Database or Sprite Editor) fills the screen.
 - The panels that sit beside it on a desktop (Assets, Tools, Properties) become a **bottom sheet**. A **navigation bar** at the bottom switches between **Assets**, **Tools** and **Properties**. Tap the open section again to **collapse** the sheet and give the map the whole screen; tap it once more to reopen it. When you have not chosen anything, the **Tools** section (maps, layers, tileset) is open.
 - **Portrait:** the sheet sits below the map. **Landscape:** the sheet sits to the right of it.
-- The menu bar is slimmer: the app title is hidden and the companion status is an icon.
+- The menu bar is slimmer: the app title is hidden and the [AI assistant](ai-assistant.md) is a sparkle icon, with a dot when it needs you. Its chat fills the screen; close it to see the result. **Enter** starts a new line there, and the arrow button sends.
 - Buttons and fields are larger, and text fields use a size that stops iOS from zooming in when you tap them.
 
 Everything in the editor is available in both layouts. The compact layout uses the full screen height even while the browser's address bar collapses, and respects the notch and home indicator.

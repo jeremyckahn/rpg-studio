@@ -6,7 +6,7 @@ The authoring app (React 19, MUI, Redux Toolkit, PixiJS, PWA). Read the
 ## Hard rules for this package
 
 - **Every project edit goes through a project action → `applyProjectAction`** (`src/store/projectOps.ts`). Components,
-  plugins, the console API and the AI bridge must not write project data any other way. To change what an edit
+  plugins, the console API and the AI tools must not write project data any other way. To change what an edit
   does, change `projectOps`, never a component.
 - **Operations are pure.** `applyProjectAction` never mutates its input, returns a new project sharing untouched parts,
   or `fail(message)`. A refused action returns the _same state object_ from the reducer.
@@ -23,7 +23,7 @@ The authoring app (React 19, MUI, Redux Toolkit, PixiJS, PWA). Read the
 ## Map
 
 ```
-src/main.tsx                  boot and wiring (store, assets, session, plugin host, bridge, render, PWA)
+src/main.tsx                  boot and wiring (store, assets, session, plugin host, assistant, render, PWA)
 src/App.tsx                   providers + theme
 src/store/                    index.ts (createEditorStore, injectReducer), projectOps.ts (the pure ops),
                               history.ts (undo/redo middleware), selectors.ts, floodFill.ts,
@@ -31,21 +31,24 @@ src/store/                    index.ts (createEditorStore, injectReducer), proje
 src/project/                  assetStore, fileSystem, persistence, session, textures
 src/plugins/                  editorHost (capabilities), panelRegistry, corePlugins (first-party plugins)
 src/components/               MasterLayout, MenuBar, AssetBrowser, MapEditorWorkspace, MapToolPanel, PropertiesPanel,
-                              MapCanvas, CompanionDialog, services.tsx (context + typed hooks), useLayoutMode, useAssetUrl,
-                              database/{DatabaseEditor, schemaColumns, records}
+                              MapCanvas, services.tsx (context + typed hooks), useLayoutMode, useAssetUrl,
+                              database/{DatabaseEditor, schemaColumns, records},
+                              assistant/{AssistantPanel, AiSettingsDialog, ChatItems, Composer, markdown}
 src/canvas/                   mapScene (Pixi), geometry (pure), tools (paint controller), gestures (touch reducer)
 src/pixelPal/                 protocol, bridge, PixelPalPanel, textureInvalidation
 src/export/                   packager (pure; findGameProblems is shared with the preview), zip, archive, engineFiles (+ download helper)
 src/preview/                  the Play tab: previewController (run state, live reload), previewControls / previewReload /
                               previewStart / previewAssets / previewInfo (pure), previewHost (editor wiring), previewHub,
                               PreviewWorkspace.tsx
-src/bridge/                   companionClient, handler, queries, global (window.RPGStudio)
+src/ai/                       assistant (the conversation), toolHost, tools/, systemPrompt, guides, aiSettings, checkpoints,
+                              projectCheck, images: see docs/ai-assistant.md
+src/scripting/                queries, applyActions, global (window.RPGStudio)
 src/pwa/register.ts           service worker registration and update flow (production only)
 src/links.ts                  USER_GUIDE_URL and the user-guide pages the app links to (docs/user-guide: see root AGENTS.md)
 scripts/                      generate-icons.ts, enginePlayerPlugin.ts, pixelPalPlugin.ts
 public/                       icons/ (generated)
 vite.config.ts                library build;  vite.app.config.ts  the PWA app build (dev/build:app/preview)
-test/                         see docs/testing.md; render.tsx (RTL harness), e2e/companion.e2e.test.ts
+test/                         see docs/testing.md; render.tsx (RTL harness), fakeModel.ts (a scripted AI model)
 ```
 
 ## Invariants worth knowing
@@ -56,8 +59,10 @@ test/                         see docs/testing.md; render.tsx (RTL harness), e2e
 - `session.save` writes only changed files; `exportGame` refuses broken games (`ExportError`).
 - `MapScene` rebuilds a layer only when its object reference, the tileset texture or the map width changed.
 - The Pixel Pal bridge accepts a message only if `origin` matches and `source` is the iframe's window, after Zod parsing.
-- The bridge handler validates with `ProjectActionSchema`, dry-runs on a copy, applies batches atomically, and gives each
-  request one history group.
+- `applyActions` and the AI tool host validate with `ProjectActionSchema`, dry-run on a copy and apply batches atomically. Everything
+  the assistant does for one message shares one history group.
+- The API key lives in browser storage only: never in Redux, the project, a log or an error message.
+- Text from a model is rendered as React nodes, never as HTML.
 - Two layouts: desktop docks and a compact bottom sheet (`useLayoutMode`). New UI must work in both; test the compact one with `mockViewport`. Touch input on the map goes through the pure `canvas/gestures.ts`.
 - Service worker updates are prompted, never automatic (reload loses unsaved work); see `UpdateNotice`.
 - Core plugins are registered in `corePlugins.ts`; **project plugins (`plugins/<id>/`) are not auto-loaded into the editor yet**
@@ -66,7 +71,7 @@ test/                         see docs/testing.md; render.tsx (RTL harness), e2e
 ## Testing
 
 `pnpm --filter @rpgstudio/editor test`. Pure logic directly; store through real dispatches; components with
-`renderInApp` (`test/render.tsx`) in jsdom; the bridge end to end in `test/e2e`. No WebGL in tests: stub panels that mount
+`renderInApp` (`test/render.tsx`) in jsdom. No WebGL in tests: stub panels that mount
 `MapCanvas`. See [docs/testing.md](../../docs/testing.md) for the lint-friendly test idioms and the manual browser checklist.
 
 ## Extending
@@ -76,7 +81,7 @@ test/                         see docs/testing.md; render.tsx (RTL harness), e2e
 [panel/plugin](../../docs/extending.md#add-an-editor-panel-or-first-party-plugin) ·
 [database table](../../docs/extending.md#add-a-database-table) ·
 [export asset kind](../../docs/extending.md#add-an-asset-kind-to-export) ·
-[companion query](../../docs/companion-protocol.md#10-extending-the-protocol)
+[assistant tool](../../docs/extending.md#add-an-assistant-tool)
 
 ## Pitfalls
 

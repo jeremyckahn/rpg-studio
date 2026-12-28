@@ -316,6 +316,36 @@ describe('map management', () => {
   })
 })
 
+describe('map properties', () => {
+  const props = (project: Project, payload: Record<string, unknown>) =>
+    succeed(project, {
+      type: 'project/setMapProps',
+      payload: { mapId: 1, ...payload },
+    }).maps[0]
+
+  it('sets the tileset, tile size, music and ambience, and only what was sent', () => {
+    const project = sampleProject()
+    const before = project.maps[0]
+    const bgm = { name: 'town', volume: 80, pitch: 100 }
+    expect(props(project, { bgm })).toEqual({ ...before, bgm })
+    expect(props(project, { tileset: 'img/tilesets/x.png', tileSize: 32 })).toEqual({
+      ...before,
+      tileset: 'img/tilesets/x.png',
+      tileSize: 32,
+    })
+  })
+
+  it('removes music with null, leaving no empty key behind', () => {
+    const bgm = { name: 'town', volume: 80, pitch: 100 }
+    const project = succeed(sampleProject(), {
+      type: 'project/setMapProps',
+      payload: { mapId: 1, bgm, bgs: { ...bgm, name: 'wind' } },
+    })
+    expect(Object.keys(props(project, { bgm: null }) ?? {})).not.toContain('bgm')
+    expect(props(project, { bgm: null })?.bgs?.name).toBe('wind')
+  })
+})
+
 describe('layers', () => {
   const project = sampleProject()
 

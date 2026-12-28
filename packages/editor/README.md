@@ -25,7 +25,7 @@ folder.
 it, and so can anything else, which makes it possible to explain _why_ an action
 was refused without dispatching it. Reducers never mutate; a refused action
 leaves the state untouched by reference. The action payload schemas live in
-`@rpgstudio/core`, so the UI and the AI bridge share one contract.
+`@rpgstudio/core`, so the UI and the AI assistant share one contract.
 
 **Undo/redo** is middleware (`store/history.ts`). Snapshots share structure with
 the live project, so 200 steps are cheap. Actions carrying the same
@@ -53,6 +53,11 @@ protocol (`pixelPal/protocol.ts`). Double-clicking a `.png` or
 the updated `.png` and `.piskel`. Any asset change resets the texture cache
 (`Assets.cache.reset()`), so the map canvas shows new art immediately. The bridge
 only accepts messages from its own origin and the iframe's window.
+
+## AI assistant
+
+Optional. The user connects a model and a chat panel can use everything here through validated tools (`src/ai/tools`), with the loop from
+`@rpgstudio/harness`. See [docs/ai-assistant.md](../../docs/ai-assistant.md).
 
 ## Export
 

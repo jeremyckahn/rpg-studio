@@ -3,7 +3,8 @@ import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
 import { type FilesReadCapability, type FilesWriteCapability } from '../plugins/editorHost.ts'
-import { useAppSelector } from '../components/services.tsx'
+import { useAppSelector, useAppStore } from '../components/services.tsx'
+import { type RootState } from '../store/index.ts'
 import { type PixelPalBridge, createPixelPalBridge } from './bridge.ts'
 
 /** Where the embedded editor is served from (see `scripts/pixelPalPlugin.ts`). */
@@ -11,6 +12,13 @@ export const pixelPalUrl = (): string => `${import.meta.env.BASE_URL}pixel-pal/i
 
 /** How long to wait for the embedded editor before suggesting it is missing. */
 const READY_TIMEOUT_MS = 8_000
+
+/** Changes whenever the open sprite is written, by whomever. */
+const spriteVersion = (state: RootState): string => {
+  const base = state.editorUi.openAssetPath?.replace(/\.(png|piskel)$/i, '') ?? ''
+  const { versions } = state.assets
+  return `${versions[`${base}.png`] ?? 0}:${versions[`${base}.piskel`] ?? 0}`
+}
 
 /**
  * The sprite editor panel. It is created by the pixel-editor plugin from the
@@ -23,6 +31,10 @@ export const createPixelPalPanel = (files: {
 }) =>
   function PixelPalPanel() {
     const path = useAppSelector((state) => state.editorUi.openAssetPath)
+    const store = useAppStore()
+    const version = useAppSelector(spriteVersion)
+    /** The file and version the embedded editor holds; null until something has been opened. */
+    const [held, setHeld] = useState<{ path: string; version: string } | null>(null)
     const frame = useRef<HTMLIFrameElement>(null)
     const [bridge, setBridge] = useState<PixelPalBridge | null>(null)
     const [ready, setReady] = useState(false)
@@ -49,6 +61,10 @@ export const createPixelPalPanel = (files: {
         setMessage({ severity: 'error', text })
       })
       const stopSaved = created.onSaved((sprite) => {
+        // What was just written is what the editor holds, so it is not a change from outside.
+        const state = store.getState()
+        const { openAssetPath } = state.editorUi
+        if (openAssetPath) setHeld({ path: openAssetPath, version: spriteVersion(state) })
         setMessage({
           severity: 'success',
           text: `Saved ${sprite.base}.png (${sprite.width * sprite.frames}×${sprite.height}) and ${sprite.base}.piskel`,
@@ -65,17 +81,27 @@ export const createPixelPalPanel = (files: {
         stopSaved()
         created.dispose()
       }
-    }, [])
+    }, [store])
 
+    const [reloads, setReloads] = useState(0)
     useEffect(() => {
       if (!path || !bridge) return
-      bridge.open(path).catch((error: unknown) => {
-        setMessage({
-          severity: 'error',
-          text: error instanceof Error ? error.message : String(error),
-        })
-      })
-    }, [path, bridge])
+      const opening = spriteVersion(store.getState())
+      bridge.open(path).then(
+        () => {
+          setHeld({ path, version: opening })
+        },
+        (error: unknown) => {
+          setMessage({
+            severity: 'error',
+            text: error instanceof Error ? error.message : String(error),
+          })
+        },
+      )
+    }, [path, bridge, store, reloads])
+    // The assistant (or an upload) may redraw the sprite. Loading it unasked could throw away
+    // strokes that have not been saved, so the user decides.
+    const outdated = held !== null && held.path === path && held.version !== version
 
     const save = (): void => {
       bridge?.save().catch((error: unknown) => {
@@ -114,6 +140,25 @@ export const createPixelPalPanel = (files: {
             }}
           >
             {message.text}
+          </Alert>
+        ) : null}
+        {outdated ? (
+          <Alert
+            severity="info"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => {
+                  setReloads((count) => count + 1)
+                }}
+              >
+                Load it
+              </Button>
+            }
+          >
+            This image was changed outside the sprite editor. Loading it drops unsaved drawing here;
+            saving here replaces it.
           </Alert>
         ) : null}
         {missing ? (

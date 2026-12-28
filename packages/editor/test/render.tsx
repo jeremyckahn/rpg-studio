@@ -5,10 +5,9 @@ import { type ReactElement } from 'react'
 import { Provider } from 'react-redux'
 import { vi } from 'vitest'
 
+import { type AssistantOptions, createAssistant } from '../src/ai/assistant.ts'
 import { type EditorServices, ServicesProvider } from '../src/components/services.tsx'
 import { type PanelDefinition, createPanelRegistry } from '../src/plugins/panelRegistry.ts'
-import { createCompanionClient } from '../src/bridge/companionClient.ts'
-import { createCompanionHandler } from '../src/bridge/handler.ts'
 import { createPreviewHub } from '../src/preview/previewHub.ts'
 import { createAssetStore } from '../src/project/assetStore.ts'
 import { createProjectSession } from '../src/project/session.ts'
@@ -22,18 +21,22 @@ const textures: TextureProvider = {
 }
 
 /** A real store, asset store and session wired the way the app wires them. */
-export const createHarness = (panels: readonly PanelDefinition[] = []) => {
+export const createHarness = (
+  panels: readonly PanelDefinition[] = [],
+  assistantOptions: Partial<AssistantOptions> = {},
+) => {
   const handle = createEditorStore({ project: sampleProject() })
   const assets = createAssetStore()
   const registry = createPanelRegistry()
   const preview = createPreviewHub()
   panels.forEach((panel) => registry.register(panel))
   const session = createProjectSession({ handle, assets, download: vi.fn(), baseUrl: '/' })
-  const companion = createCompanionClient({
-    handler: createCompanionHandler({ handle, assets, preview }),
-    createSocket: () => {
-      throw new Error('no network in tests')
-    },
+  const assistant = createAssistant({
+    handle,
+    session,
+    preview,
+    fetcher: () => Promise.reject(new TypeError('no network in tests')),
+    ...assistantOptions,
   })
   const updater = {
     register: vi.fn(() => Promise.resolve()),
@@ -43,11 +46,11 @@ export const createHarness = (panels: readonly PanelDefinition[] = []) => {
     session,
     panels: registry,
     textures,
-    companion,
+    assistant,
     updater,
     preview,
   }
-  return { handle, assets, session, services, registry, updater }
+  return { handle, assets, session, services, registry, updater, assistant }
 }
 
 export const renderInApp = (ui: ReactElement, harness = createHarness()) => ({

@@ -1,6 +1,6 @@
 # @rpgstudio/e2e
 
-Playwright end-to-end tests for RPG Studio: the built editor, an exported game and the AI companion bridge in a real
+Playwright end-to-end tests for RPG Studio: the built editor, an exported game and the AI assistant in a real
 browser. Rules, file map and traps: [AGENTS.md](AGENTS.md). How it fits the rest of the test suite:
 [docs/testing.md](../../docs/testing.md#7-end-to-end-tests-playwright).
 

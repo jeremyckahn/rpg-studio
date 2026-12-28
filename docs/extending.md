@@ -12,7 +12,8 @@ Contents: [field](#add-a-field-to-a-record-or-map) ·
 [project action](#add-a-project-action) ·
 [map tool](#add-a-map-editing-tool) ·
 [panel](#add-an-editor-panel-or-first-party-plugin) ·
-[query](#add-a-companion-query) ·
+[console query](#add-a-console-query) ·
+[assistant tool](#add-an-assistant-tool) ·
 [engine behaviour](#add-engine-behaviour) ·
 [asset kind](#add-an-asset-kind-to-export) ·
 [format change](#change-the-project-file-format) ·
@@ -44,7 +45,7 @@ A table touches several enumerations, all of which are deliberate single sources
 5. `core/src/schemas/protocol.ts`: add the name to the `table` enums of `GET_TABLE` and `GET_RECORD`; add a
    `SCHEMA_NAMES` entry and `SCHEMAS` mapping if agents should discover it.
 6. `editor/src/components/database/records.ts`: add a case to `newRecord` (the `switch` is exhaustive).
-7. Docs: tables in `data-model.md` and `companion-protocol.md`. Tests in `core/test/*`, `editor/test/columns.test.ts`.
+7. Docs: tables in `data-model.md` and `ai-assistant.md` (schema names). Tests in `core/test/*`, `editor/test/columns.test.ts`.
 
 ## Add an event command
 
@@ -70,9 +71,9 @@ An action is how _anything_ edits a project (UI, plugins, console, AI). It must 
    on; validate inputs for cheap tile-style operations, or build a candidate and run `validated(candidate)` when relationships
    change. Preserve structural sharing (`replaceMap`/`withMap`).
 3. `editor/src/store/slices/project.ts`: add `name: operation('name')` to the reducers.
-4. Done for free: undo/redo (derived from the schema), the AI bridge, the plugin `dispatchProjectAction`, the docs checker.
+4. Done for free: undo/redo (derived from the schema), the console API, the plugin `dispatchProjectAction`, the docs checker.
 5. Update `core/test/actions.test.ts` (it enumerates every action type and asserts the count),
-   the table in `editor.md`, bump the action count in `tooling/docs.test.ts`, replace "sixteen"/"16" in `editor.md`, `companion-protocol.md`, `plugins.md`, `troubleshooting.md` and `packages/core/AGENTS.md`, and add cases to `editor/test/projectOps.test.ts` (success keeps `ProjectSchema` valid;
+   the table in `editor.md`, bump the action count in `tooling/docs.test.ts`, replace "seventeen"/"17" in `editor.md`, `plugins.md`, `troubleshooting.md` and `packages/core/AGENTS.md`, and add cases to `editor/test/projectOps.test.ts` (success keeps `ProjectSchema` valid;
    each refusal has a message assertion) and, for UI, component tests.
 
 ## Add a map editing tool
@@ -94,9 +95,14 @@ An action is how _anything_ edits a project (UI, plugins, console, AI). It must 
 
 For third-party plugins see [plugins.md](plugins.md).
 
-## Add a companion query
+## Add a console query
 
-See [companion-protocol.md §10](companion-protocol.md#10-extending-the-protocol).
+See [ai-assistant.md §8](ai-assistant.md#8-the-console-api).
+
+## Add an assistant tool
+
+See [ai-assistant.md §3](ai-assistant.md#3-tools-packageseditorsrcaitools). When you add a feature to the editor or the engine, ask whether the assistant can
+use it: a new action may need a tool or a new field on one, a new event command belongs in `guides.ts`, and a new record field in `RECORD_FIELDS`.
 
 ## Add engine behaviour
 
@@ -113,7 +119,7 @@ If the change affects saves, bump `SAVE_STATE_VERSION` only for incompatible cha
 
 ## Add an asset kind to export
 
-Edit `editor/src/export/packager.ts` (`IMAGE_EXTENSIONS`/`AUDIO_EXTENSIONS` or a new classifier), `editor/src/export/zip.ts` (`STORED_EXTENSIONS`, for already-compressed formats), `engine/src/audio/manager.ts` (`AUDIO_EXTENSIONS`, for audio) and `editor/src/bridge/handler.ts` (`WRITABLE`, if agents may write it) **and** make the
+Edit `editor/src/export/packager.ts` (`IMAGE_EXTENSIONS`/`AUDIO_EXTENSIONS` or a new classifier), `editor/src/export/zip.ts` (`STORED_EXTENSIONS`, for already-compressed formats), `engine/src/audio/manager.ts` (`AUDIO_EXTENSIONS`, for audio) and `editor/src/ai/tools/art.ts` (if the assistant may write it) **and** make the
 player able to use it (`player/bundle.ts` for data, the renderer/audio for assets). Add cases to
 `editor/test/export.test.ts` for both "shipped" and "omitted with a reason".
 

@@ -85,12 +85,12 @@ authenticated, or change the setting.
 
 ### A saved sprite does not appear on the map
 
-Writes must go through the `AssetStore` (via `ctx.writeFiles`, the session, or the bridge) so the texture cache is reset. Writing to
+Writes must go through the `AssetStore` (via `ctx.writeFiles`, the session, or the assistant's tools) so the texture cache is reset. Writing to
 the file system or to a local variable bypasses invalidation.
 
 ### Undo does not revert my change
 
-Only the sixteen `project/*` actions are undoable (derived from `ProjectActionSchema`). UI state, asset writes and plugin slices are
+Only the seventeen `project/*` actions are undoable (derived from `ProjectActionSchema`). UI state, asset writes and plugin slices are
 not. A brush stroke is one step only if every dispatch shares `meta.historyGroup`.
 
 ### Export refuses with "engine player is missing"
@@ -98,7 +98,7 @@ not. A brush stroke is one step only if every dispatch shares `meta.historyGroup
 `packages/engine/dist-player/player.js` does not exist or is not served. `pnpm dev` builds it; otherwise
 `pnpm --filter @rpgstudio/engine build`. In `build:app` the Vite plugin fails the build for the same reason.
 
-### My edit through the console/bridge was "refused"
+### My edit through the console was "refused"
 
 That is the validation working. The error names the action index and the reason ("Cell (99, 0) is outside the 6x4 map",
 "Actor 1 references missing class 99"). Fix the input; do not loosen the check.
@@ -121,29 +121,32 @@ auto-walking on the tile the entity will occupy _after_ the step in flight (see 
 
 ### Audio does not start in the browser
 
-Browsers need a user gesture; `installAudioUnlock` calls `unlock` synchronously inside the gesture. Streaming for BGM/BGS
-depends on the `sound.useLegacy` toggle in `pixiSoundBackend.ts`, which is untested outside mocks.
+Browsers need a user gesture; `installAudioUnlock` calls `unlock` synchronously inside the gesture. BGM and BGS play in
+audio elements, not `@pixi/sound`; see [ADR-029](decisions.md#adr-029-music-streams-through-audio-elements-not-pixisound).
 
 ### `restore` fails with a reason
 
 By design it applies nothing unless the whole save is consistent with the project (map, bounds, actors, event ids).
 
-## Companion bridge
+## AI assistant
 
-### The editor will not connect
+### The endpoint "cannot be reached", but it works with curl
 
-Look at the Companion dialog's message. Close code 4403 means the page's origin is not in the server's allow-list (the
-message names the page's origin and gives the exact `pnpm dev:companion --allow-origin <url>` command; options go straight
-after the command, a `--` separator makes pnpm drop them); 4401 means a token mismatch; "Could not reach … retrying" means the server is not running. The editor stops retrying
-after 4400/4401/4403.
+The browser enforces CORS and curl does not. The endpoint has to answer the preflight and allow the page's origin (Ollama: `OLLAMA_ORIGINS`). The
+network panel shows which. A page cannot tell CORS apart from a server that is down, so the message names both.
 
-### An agent is rejected immediately
+### A local model ignores its instructions, or never calls a tool
 
-An agent connection that carries an `Origin` header (any browser) is refused on purpose. Run agents as scripts.
+Usually its context is smaller than the instructions and tools, and the server cut them off without saying so. Raise it on the server and enter the
+same number as **Context size**.
 
-### Tests print `ECONNREFUSED` or crash on a socket `error`
+### The Anthropic endpoint answers 400 about thinking blocks
 
-`ws` throws on an unhandled `error` event; a browser WebSocket does not. In test adapters add `socket.on('error', () => undefined)`.
+They must go back exactly as they came. `anthropic.ts` replays the stored `native` content; do not rebuild it from the text, and do not edit earlier messages.
+
+### A model keeps getting the same tool wrong
+
+Read the refusals in the chat. Fix the tool's description, or the message, so that it states the rule and the way out. Do not loosen the schema.
 
 ## End-to-end tests
 
@@ -192,10 +195,7 @@ before clicking, and prefer `find`/refs where possible. `findBy*` in RTL can ret
 
 Behaviours that look like bugs but are current, documented state:
 
-- **Two editor tabs evict each other.** The relay keeps one editor; a second tab replaces the first with close code 4000, and
-  the client retries after 4000, so two tabs on the same relay take turns indefinitely. Use one editor tab per relay.
 - **Some core events are declared but never emitted.** `CoreEventMap` lists `asset:changed`, `game:saved` and `game:loaded`;
   nothing publishes them yet, and `publishEditorEvent` is unused. Do not rely on them until something emits them.
 - **A plugin whose `initialize` throws stays `failed`.** Later `initialize()` calls do not retry it; fix the plugin and reload.
 - **`createGameRenderer` shows 20×15 tiles by default** (`viewTiles`); pass `viewTiles` for a different viewport.
-- **`connectAgent.waitForEditor` times out after 10 s by default**; pass a longer timeout if the editor is slow to attach.

@@ -10,12 +10,14 @@ import {
   Snackbar,
   Tab,
   Tabs,
+  useMediaQuery,
 } from '@mui/material'
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { type PanelDefinition } from '../plugins/panelRegistry.ts'
 import { redo, selectIsDirty, undo } from '../store/index.ts'
 import { editorUiSlice } from '../store/slices/editorUi.ts'
+import { AssistantDialog, AssistantPanel } from './assistant/AssistantPanel.tsx'
 import { AssetBrowser } from './AssetBrowser.tsx'
 import { FolderConflictDialog } from './FolderConflictDialog.tsx'
 import { MenuBar } from './MenuBar.tsx'
@@ -297,7 +299,7 @@ const CompactBody = ({
 /**
  * The master layout: menu bar on top, the asset browser and plugin-supplied
  * panels docked left and right, and the active workspace panel in the middle.
- * Everything except the menu bar and asset browser is whatever plugins registered.
+ * Everything except the menu bar, asset browser and AI assistant is whatever plugins registered.
  * On small screens the docks fold into a bottom sheet (see `CompactBody`).
  */
 export const MasterLayout = () => {
@@ -306,6 +308,9 @@ export const MasterLayout = () => {
   const registered = useSyncExternalStore(panels.subscribe, panels.list)
   const active = useAppSelector((state) => state.editorUi.workspacePanel)
   const { compact, portrait } = useLayoutMode()
+  const assistantOpen = useAppSelector((state) => state.editorUi.assistantOpen)
+  // With both columns on the right, a narrower window would have no room left for the map.
+  const crowded = useMediaQuery('(max-width:1399.95px)')
   useShortcuts()
   useUnsavedChangesWarning()
 
@@ -346,6 +351,7 @@ export const MasterLayout = () => {
     >
       <MenuBar />
       <FolderConflictDialog />
+      {compact ? <AssistantDialog /> : null}
       {compact ? (
         <CompactBody
           portrait={portrait}
@@ -389,7 +395,24 @@ export const MasterLayout = () => {
             {tabs}
             {surface}
           </Box>
-          <Dock panels={shown('right')} side="right" width={320} />
+          {assistantOpen && crowded ? null : (
+            <Dock panels={shown('right')} side="right" width={320} />
+          )}
+          {assistantOpen ? (
+            <Box
+              component="aside"
+              aria-label="Assistant"
+              sx={{
+                width: 380,
+                flexShrink: 0,
+                minHeight: 0,
+                borderLeft: 1,
+                borderColor: 'divider',
+              }}
+            >
+              <AssistantPanel compact={false} />
+            </Box>
+          ) : null}
         </Box>
       )}
       <StatusSnackbar />

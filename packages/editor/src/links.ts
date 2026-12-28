@@ -2,7 +2,7 @@
 export const USER_GUIDE_URL = 'https://github.com/jeremyckahn/rpg-studio/tree/main/docs/user-guide'
 
 /** Guide pages the app links to directly; `tooling/user-guide.test.ts` checks each exists. */
-export const USER_GUIDE_PAGES = { companion: 'ai-companion.md' } as const
+export const USER_GUIDE_PAGES = { assistant: 'ai-assistant.md' } as const
 
 export const userGuideUrl = (
   page?: (typeof USER_GUIDE_PAGES)[keyof typeof USER_GUIDE_PAGES],

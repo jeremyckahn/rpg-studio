@@ -60,6 +60,7 @@ const projectSlice = createSlice({
     createMap: operation('createMap'),
     resizeMap: operation('resizeMap'),
     renameMap: operation('renameMap'),
+    setMapProps: operation('setMapProps'),
     deleteMap: operation('deleteMap'),
     addLayer: operation('addLayer'),
     removeLayer: operation('removeLayer'),
@@ -74,6 +75,14 @@ const projectSlice = createSlice({
     projectLoaded: (_state, action: PayloadAction<Project>): ProjectState => ({
       data: action.payload,
       revision: 0,
+    }),
+    /**
+     * Goes back to an earlier version of the same project as a new, undoable change
+     * (reverting what the AI assistant did). Unlike a restore, the revision moves on.
+     */
+    projectReverted: (state, action: PayloadAction<Project>): ProjectState => ({
+      data: action.payload,
+      revision: state.revision + 1,
     }),
     /** Puts back a snapshot taken by the history middleware. */
     projectRestored: (_state, action: PayloadAction<ProjectState>): ProjectState => action.payload,
@@ -95,6 +104,8 @@ export type ProjectActionCreators = {
 } & {
   /** Replaces the whole project (open, new). History is cleared by the middleware. */
   readonly projectLoaded: ActionCreatorWithPayload<Project, 'project/projectLoaded'>
+  /** Goes back to an earlier version of this project, as an undoable change. */
+  readonly projectReverted: ActionCreatorWithPayload<Project, 'project/projectReverted'>
   /** Puts back a snapshot taken by the history middleware. */
   readonly projectRestored: ActionCreatorWithPayload<ProjectState, 'project/projectRestored'>
 }

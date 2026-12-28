@@ -83,13 +83,6 @@ test.describe('compact layout', () => {
     await expect(studio.projectTitle).toHaveCount(0)
   })
 
-  test('shows the companion as an icon with its state as the label', async ({ page }) => {
-    const companion = page.getByRole('button', { name: 'Companion: off' })
-    await expect(companion).toBeVisible()
-    await companion.tap()
-    await expect(page.getByRole('dialog', { name: 'Companion bridge' })).toBeVisible()
-  })
-
   test('menus open and work by touch', async ({ studio, page }) => {
     await studio.dispatch({ type: 'project/renameMap', payload: { mapId: 1, name: 'Edited' } })
     await page.getByRole('button', { name: /^Edit$/ }).tap()

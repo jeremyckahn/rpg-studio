@@ -4,7 +4,7 @@
 
 **Open the app:** <https://rpg-studio.com> · **Source code:** <https://github.com/jeremyckahn/rpg-studio>
 
-RPG Studio is also built to be driven by AI agents: a local "companion bridge" lets an agent read and edit your project while you watch, and every change it makes can be undone in one step. See [AI Companion](ai-companion.md).
+You can do everything by hand. If you like, you can also connect an AI model and have an **assistant** build with you, from a single tile to a whole game. See [AI Assistant](ai-assistant.md).
 
 ## Start here
 
@@ -27,7 +27,7 @@ RPG Studio is also built to be driven by AI agents: a local "companion bridge" l
 ## Reference and help
 
 - [Mobile and Touch](mobile-and-touch.md): using the editor and playing games on a phone or tablet
-- [AI Companion](ai-companion.md): letting an AI agent help build your game
+- [AI Assistant](ai-assistant.md): connect a model and make games by describing them (optional)
 - [Plugins](plugins.md): extending the editor and the game
 - [Project File Format](project-file-format.md): what is inside a project folder
 - [Troubleshooting and FAQ](troubleshooting-and-faq.md)

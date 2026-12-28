@@ -1,14 +1,14 @@
 # Editor (`@rpgstudio/editor`)
 
 A React 19 + MUI app around a Redux Toolkit store, a PixiJS map canvas, an embedded Pixel Pal
-sprite editor, an in-browser game exporter and a companion bridge for AI agents. It builds
+sprite editor, an in-browser game exporter and an optional AI assistant. It builds
 as an installable PWA (`pnpm build:app`) and also as a small library
 (`src/index.ts`, React-free) for plugin authors and tools.
 
 ## 1. Source map
 
 ```
-src/main.tsx            boot: store, assets, session, plugin host, bridge, render
+src/main.tsx            boot: store, assets, session, plugin host, assistant, render
 src/App.tsx             providers (Redux, services, MUI theme) around MasterLayout
 src/store/              Redux: slices, pure ops, history middleware, selectors
 src/project/            AssetStore, file systems, persistence, session, textures
@@ -18,7 +18,8 @@ src/canvas/             map scene (Pixi), geometry, paint tools, touch gestures
 src/pixelPal/           Pixel Pal bridge, protocol, texture invalidation, panel
 src/export/             packager, zip helpers, project archive, engine file loader
 src/preview/            the Play tab: controller, pure helpers, editor wiring, panel
-src/bridge/             companion client, request handler, queries, window.RPGStudio
+src/ai/                 the assistant: tools, prompt, guides, conversation, settings, checkpoints, project check
+src/scripting/          queries, applyActions, window.RPGStudio
 src/pwa/register.ts     service worker registration and the update flow (production only)
 scripts/                icon generator, engine-player and Pixel Pal Vite plugins
 public/                 icons
@@ -28,13 +29,13 @@ public/                 icons
 
 State shape (`RootState`):
 
-| Key                  | Contents                                                                                                                                                             |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project`            | `{ data: Project, revision: number }`. `revision` counts accepted changes.                                                                                           |
-| `history`            | `{ past, future, lastGroup }` of `ProjectState` snapshots (cap 200)                                                                                                  |
-| `editorUi`           | selection (map, layer, tile, tool), zoom index, overlays, active workspace panel, `openAssetPath`, `savedRevision`, `folderName`, `status` message, companion status |
-| `assets`             | `{ paths: string[], versions: Record<path, number> }` mirror of the AssetStore                                                                                       |
-| `plugin_<id>_<name>` | slices injected at runtime by plugins                                                                                                                                |
+| Key                  | Contents                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`            | `{ data: Project, revision: number }`. `revision` counts accepted changes.                                                                                          |
+| `history`            | `{ past, future, lastGroup }` of `ProjectState` snapshots (cap 200)                                                                                                 |
+| `editorUi`           | selection (map, layer, tile, tool), zoom index, overlays, active workspace panel, `openAssetPath`, `savedRevision`, `folderName`, `status` message, `assistantOpen` |
+| `assets`             | `{ paths: string[], versions: Record<path, number> }` mirror of the AssetStore                                                                                      |
+| `plugin_<id>_<name>` | slices injected at runtime by plugins                                                                                                                               |
 
 Create one with `createEditorStore({ project? })` → `{ store, injectReducer }`. It is built with
 `combineSlices(...).withLazyLoadedSlices()`; `injectReducer(path, reducer)` adds state at
@@ -45,7 +46,7 @@ immutability is enforced by lint instead). Selectors live in `selectors.ts`
 
 ### Project actions
 
-The sixteen actions an editor, plugin, console user or agent can use to change a project.
+The seventeen actions an editor, plugin, console user or agent can use to change a project.
 Their payload schemas are in core `schemas/actions.ts`; the action `type` is
 `project/<name>`; creators are `projectActions.<name>(payload, historyGroup?)`.
 
@@ -56,6 +57,7 @@ Their payload schemas are in core `schemas/actions.ts`; the action `type` is
 | `project/floodFill`      | 4-connected flood fill on one layer                                     |
 | `project/setCollision`   | Set collision flags on cells                                            |
 | `project/createMap`      | Add a map (next free id, or a requested one)                            |
+| `project/setMapProps`    | Tileset, tile size, music and ambience (`null` clears a sound)          |
 | `project/resizeMap`      | Grow or shrink, keeping content, dropping events that fall outside      |
 | `project/renameMap`      | Rename                                                                  |
 | `project/deleteMap`      | Delete (refused for the start map or a transfer target)                 |
@@ -68,9 +70,9 @@ Their payload schemas are in core `schemas/actions.ts`; the action `type` is
 | `project/removeMapEvent` | Remove a map event                                                      |
 | `project/updateMeta`     | Change project metadata (name, start position/map/party, switch names…) |
 
-Not in this list on purpose: `project/projectLoaded` and `project/projectRestored`
-(internal; they replace the whole project) and the UI/asset/history actions. The bridge and
-plugin host accept **only** the sixteen, via `ProjectActionSchema`.
+Not in this list on purpose: `project/projectLoaded`, `project/projectRestored` and
+`project/projectReverted` (internal; they replace the whole project, the last one undoably, for the assistant's Revert) and the UI/asset/history actions. The console API, the AI
+tools and the plugin host accept **only** the seventeen, via `ProjectActionSchema`.
 
 ### `applyProjectAction` (`projectOps.ts`): the single mutation path
 
@@ -94,7 +96,7 @@ Middleware, not a reducer. On an undoable action it records `state.project` befo
 reference changed, dispatches `history/recorded`. `undo()` / `redo()` swap in snapshots via
 `project/projectRestored`. Undoable types are derived from `ProjectActionSchema`, so new actions
 are undoable automatically. Actions with equal `meta.historyGroup` in a row coalesce into one
-step; the paint tools use a fresh group per stroke and the bridge uses one per request.
+step; the paint tools use a fresh group per stroke and the assistant uses one per message.
 `projectLoaded` clears history. A snapshot carries its `revision`, so undoing back to the saved
 revision makes `selectIsDirty` false.
 
@@ -143,14 +145,14 @@ creators (`ProjectActionCreators`, `HistoryActionCreators`) and reducers instead
 
 ## 4. UI structure
 
-`MasterLayout` renders: `MenuBar` (File/Edit/View, undo/redo, companion status), a left column
+`MasterLayout` renders: `MenuBar` (File/Edit/View, undo/redo, the Assistant button), a left column
 (`AssetBrowser` plus _left_ panels), tabs for _workspace_ panels, and a right dock of _right_
 panels. It knows nothing about specific features: panels come from the **panel registry**
 (`PanelDefinition { id, title, location: workspace|left|right|bottom, order?, when?, component }`). **`bottom` is declared but not rendered yet**: `MasterLayout` shows only workspace, left and right panels.
 `when` restricts a docked panel to one workspace panel.
 
-The menu bar's **?** button opens the user guide (`docs/user-guide`, on GitHub) in a new tab, and the companion dialog links to
-its setup page; both read `src/links.ts` (`USER_GUIDE_URL`, `USER_GUIDE_PAGES`). The guide must be kept
+The menu bar's **?** button opens the user guide (`docs/user-guide`, on GitHub) in a new tab, and the assistant's settings link to
+their page; both read `src/links.ts` (`USER_GUIDE_URL`, `USER_GUIDE_PAGES`). The guide must be kept
 current: see [AGENTS.md](../AGENTS.md#the-user-guide-keep-it-current).
 
 **Compact layout (phones, small tablets).** `useLayoutMode()` (`components/useLayoutMode.ts`) is
@@ -161,7 +163,7 @@ mode keeps the workspace on screen and folds the asset browser and every docked 
 the sheet, and the first left panel (the tile palette) is open until the user chooses. The sheet sits
 below the workspace in portrait and beside it in landscape. Panels are unchanged: they still come from
 the registry and do not know which layout shows them. Other compact adaptations: the root uses `dvh`,
-the menu bar drops its title and shows the companion status as an icon, the map toolbar scrolls sideways
+the menu bar drops its title and shows the Assistant button as an icon, the map toolbar scrolls sideways
 and hides zoom buttons (pinch zooms), `viewport-fit=cover` plus safe-area padding for notches, and the
 theme enlarges targets to 44 px under `(pointer: coarse)` and sets inputs to 16 px so iOS does not zoom.
 Tests fake a screen with `mockViewport(width, height)` from `test/render.tsx`. Keyboard: Ctrl/Cmd+Z undo,
@@ -220,8 +222,8 @@ Behaviours worth knowing before changing it:
   controller hears about it) and then reloads; `renderer.setGame` rebuilds the tiles.
 - **The preview has its own `TextureProvider`**, not the map canvas's, so destroying one PixiJS application cannot take textures
   from the other. `Assets.cache` is process-wide but only ever cleared, never destroyed.
-- **Imports.** `previewHub.ts` imports the controller type with a whole-statement `import type` on purpose: the companion handler
-  imports the hub, and an inline `{ type }` import would drag PixiJS into the Node-only bridge tests.
+- **Imports.** `previewHub.ts` imports the controller type with a whole-statement `import type` on purpose: the console API and the AI tools
+  import the hub, and an inline `{ type }` import would drag PixiJS into Node-only tests.
 - **"Play from here" is a map tool** (`MapTool` `'play'`), not a Play-tab feature: `createPaintController.pointerDown` dispatches
   `editorUi.previewStartChosen`, which stores the tile in `previewStart`, selects the Play panel and restores `toolBeforePlay`.
   `previewStart` lives in `editorUi` only (never in the project, never dirty, cleared by `projectOpened`) and is applied by
@@ -232,8 +234,8 @@ Behaviours worth knowing before changing it:
 - **The Debug panel** (`PreviewDebugPanel`, right dock, `when` the Play panel) reads the controller through the hub, so it
   shows `PreviewInfo` and nothing else; it is read-only. It is outside the Play tab's frame, so clicking it pauses the game
   like any click outside the game.
-- **`GET_PREVIEW_STATE`** is answered from the hub (`describePreview`), so it works from `window.RPGStudio.query` and over the
-  companion bridge, and says `{ open: false }` when the tab is closed. It calls `controller.refresh()` first, so `game` is
+- **`GET_PREVIEW_STATE`** is answered from the hub (`describePreview`), so it works from `window.RPGStudio.query` and the
+  assistant's `play_state` tool, and says `{ open: false }` when the tab is closed. It calls `controller.refresh()` first, so `game` is
   the game as it is now rather than as of the last 250 ms poll (the Debug panel and status line still show the polled readout).
 
 ### Database editor
@@ -318,13 +320,14 @@ project, no engine build. The page title is HTML-escaped. `exportProjectArchive`
 `importProjectArchive` round-trip the **whole** project (sources included) for browsers without
 the File System Access API; `unzipEntries` rejects traversal paths and archives over 512 MB.
 
-## 8. Companion bridge (editor side)
+## 8. AI assistant and console API
 
-`src/bridge/`: `runQuery` (pure), `createCompanionHandler` (validates, dry-runs, dispatches under
-one history group, writes assets), `createCompanionClient` (outbound WebSocket, backoff
-`1/2/4/8/10 s`, stops on close codes 4400/4401/4403), `createRPGStudioApi` +
-`installRPGStudioGlobal` (`window.RPGStudio.query/dispatch`, non-enumerable). `main.tsx` wires
-them; `CompanionDialog` is the UI. Protocol and security: [companion-protocol.md](companion-protocol.md).
+`src/ai/` and `components/assistant/` are described in [ai-assistant.md](ai-assistant.md). `main.tsx` creates the assistant once and passes it to the
+components as `services.assistant`. On a desktop the panel is a column at the far right, open in every workspace; below 1400 px it takes the
+place of the right dock so the map keeps its room. In the compact layout it is a full-screen dialog.
+
+`src/scripting/`: `runQuery` (pure), `applyActions` (validates, dry-runs, dispatches under one history group), and `createRPGStudioApi` +
+`installRPGStudioGlobal` (`window.RPGStudio.query/dispatch`, non-enumerable).
 
 ## 9. PWA
 
@@ -345,6 +348,6 @@ with the `virtual:pwa-register` import is not pulled into tests. Icons are gener
 See [testing.md](testing.md). In short: pure logic (`projectOps`, packager, queries, geometry,
 columns) is tested directly; the store is tested through real dispatches; components run in jsdom with
 RTL against a real store and a real session built from fakes (`test/render.tsx`); WebGL-dependent
-code is not unit-tested (its pure parts are); `test/e2e/companion.e2e.test.ts` runs the real relay,
-the real editor handler/client and the reference agent together (in Node, without a browser). The built editor is
+code is not unit-tested (its pure parts are); the assistant runs against a scripted model
+(`test/fakeModel.ts`). The built editor is
 exercised in a real browser by the Playwright suite in `packages/e2e`.

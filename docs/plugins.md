@@ -101,7 +101,7 @@ capability. Reading a capability the manifest did not declare **throws
 | `ui`          | `ctx.ui`         |   ✓    |        | `registerPanel`, `kit` (host `React`, MUI subset, `useSelector`, `useDispatch`)                                                |
 | `files:read`  | `ctx.readFiles`  |   ✓    |        | `list`, `readText`, `readBytes`                                                                                                |
 | `files:write` | `ctx.writeFiles` |   ✓    |        | `write`, `remove` under `img/`, `audio/`, `plugins/<own id>/` only                                                             |
-| `ecs`         | `ctx.ecs`        |        |   ✓    | `world`, read-only `state`, `addSystem(fn)`                                                                                    |
+| `ecs`         | `ctx.ecs`        |        |   ✓    | `world`, `state` (see the note under §5), `addSystem(fn)`                                                                      |
 | `audio`       | `ctx.audio`      |        |   ✓    | the `AudioPort` (`play(tier, cue)`, `stop(tier)`)                                                                              |
 | `render`      | (none)           |        |        | reserved, unprovided                                                                                                           |
 
@@ -111,7 +111,7 @@ Rules enforced by the hosts, not by convention:
   strict JSON (no functions, no `Date`).
 - `schemas.register` throws `PluginPolicyError` for an undeclared or duplicate name, or a value
   that is not a Zod schema. Registered schemas are namespaced `"<pluginId>/<name>"`.
-- `store.dispatchProjectAction` accepts only the sixteen project actions, validated and
+- `store.dispatchProjectAction` accepts only the seventeen project actions, validated and
   dry-run; it returns a `Result` (never throws) with the refusal reason.
 - `store.registerSlice({ name, initialState, reducers })` creates a plain reducer under the key
   `plugin_<id>_<name>` with action types `plugin/<id>/<name>/<reducer>`. Reducers are
@@ -177,11 +177,14 @@ export default {
   initialize(ctx) {
     let ticks = 0
     ctx.ecs.addSystem((game) => {
-      ticks += 1 // runs after built-in systems; do not write game.state (use it read-only)
+      ticks += 1 // runs after the built-in systems, every tick
     })
   },
 }
 ```
+
+An engine plugin may change `game.state.switches`, `variables`, `gold` and `inventory`. Set `game.state.pagesDirty = true` afterwards, or
+events will not notice until something else makes them look. Leave the rest of the state to the engine.
 
 ## 6. Testing a plugin
 

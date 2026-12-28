@@ -1,7 +1,7 @@
 import { type JsonValue, type Unsubscribe } from '@rpgstudio/core'
 
 // A whole-statement type import is erased entirely; `{ type X }` would keep an import of the
-// controller, and with it PixiJS, in the Node-only companion tests and the bridge.
+// controller, and with it PixiJS, in Node-only tests and in the public API.
 import type { PreviewController } from './previewController.ts'
 
 /**

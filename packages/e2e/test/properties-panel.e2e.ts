@@ -16,7 +16,28 @@ test.describe('map properties', () => {
     await expect(right(page).getByLabel('Name', { exact: true })).toHaveValue('Map 1')
     await expect(right(page).getByLabel('Width', { exact: true })).toHaveValue('20')
     await expect(right(page).getByLabel('Height', { exact: true })).toHaveValue('15')
-    await expect(page.getByText('Tileset: img/tilesets/basic.png · 16px tiles')).toBeVisible()
+    await expect(right(page).getByRole('combobox', { name: 'Tileset' })).toHaveText('basic.png')
+    await expect(right(page).getByRole('combobox', { name: 'Tile size' })).toHaveText('16 px')
+    await expect(right(page).getByRole('combobox', { name: 'Music' })).toHaveText('None')
+  })
+
+  test('sets the tile size, and undoes it', async ({ studio, page }) => {
+    await right(page).getByRole('combobox', { name: 'Tile size' }).click()
+    await page.getByRole('option', { name: '32 px' }).click()
+    expect((await studio.map(1)).tileSize).toBe(32)
+    await studio.undo()
+    expect((await studio.map(1)).tileSize).toBe(16)
+  })
+
+  test('keeps design notes, and Undo brings the old ones back', async ({ studio, page }) => {
+    const notes = right(page).getByLabel('Design notes')
+    await notes.fill('Switch 1: the light is lit')
+    await notes.blur()
+    await expect(studio.projectTitle).toContainText('•')
+    await studio.undo()
+    await expect(notes).toHaveValue('')
+    await studio.redo()
+    await expect(notes).toHaveValue('Switch 1: the light is lit')
   })
 
   test('renames the map when Enter is pressed', async ({ studio, page }) => {

@@ -3,7 +3,7 @@
 The shared foundation: data schemas, the plugin system, the typed event bus, grid math and
 codecs. Read the [root AGENTS.md](../../AGENTS.md) first. Related docs:
 [data-model](../../docs/data-model.md), [plugins](../../docs/plugins.md),
-[companion-protocol](../../docs/companion-protocol.md).
+[ai-assistant](../../docs/ai-assistant.md).
 
 ## Hard rules for this package
 
@@ -29,14 +29,16 @@ src/schemas/
   tilemap.ts            CollisionFlags, tile sizes, layers, Tilemap + validateTilemap
   save.ts               SaveState (version 1)
   project.ts            ProjectMeta, Database, Project + validateProject (all reference checks), PluginId
-  actions.ts            the 16 project action payload schemas + ProjectActionSchema
-  protocol.ts           companion wire protocol, SCHEMA_NAMES, jsonSchemaFor
+  actions.ts            the 17 project action payload schemas + ProjectActionSchema
+  query.ts              console API queries, SCHEMA_NAMES, jsonSchemaFor
   refine.ts             issuesCheck / ValidationIssue
 src/events/             bus.ts (typed pub/sub), compact.ts (semantic ⇄ [code, …params]), types.ts (CoreEventMap), walk.ts (flattenCommands)
 src/math/               grid.ts (tile/world, rects, directions), collision.ts (canStep), pathfinding.ts (A*), rng.ts (mulberry32)
 src/plugins/            manifest.ts, context.ts (capability keys, context type), capabilities.ts (core host: events, schemas, log),
                         errors.ts, manager.ts (lifecycle), loader.ts (Blob/data-URL import, two-headed load)
-src/pixel/              matrix.ts (PixelMatrix → RGBA, sheets), png.ts (encode/decode), piskel.ts (.piskel codec), defaultTileset.ts
+src/pixel/              matrix.ts (PixelMatrix → RGBA, sheets), png.ts (encode/decode), piskel.ts (.piskel codec), defaultTileset.ts,
+                        draw.ts (drawing operations → frames), mapImage.ts (a map as a picture, no GPU)
+src/audio/              notation.ts (note text), synth.ts (tracks and effects → samples), wav.ts
 src/project/            files.ts (projectToFiles/filesToProject), template.ts (starter project/map), bundle.ts (game.json)
 test/                   one file per area; fixtures.ts, helpers.ts (recorder)
 ```

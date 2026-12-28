@@ -31,7 +31,9 @@ Contents: [001 Monorepo and the `source` condition](#adr-001-monorepo-and-the-so
 [024 Docs checks](#adr-024-documentation-is-checked-by-tests) ·
 [025 Mobile](#adr-025-mobile-support-one-layout-switch-gestures-as-a-pure-reducer-and-prompted-updates) ·
 [026 End-to-end tests](#adr-026-end-to-end-tests-with-playwright-against-the-production-build-required-for-every-non-trivial-feature) ·
-[027 Live preview](#adr-027-the-live-preview-runs-in-process-from-the-same-player-session-as-an-export)
+[027 Live preview](#adr-027-the-live-preview-runs-in-process-from-the-same-player-session-as-an-export) ·
+[028 AI harness](#adr-028-the-editor-is-the-ai-harness) ·
+[029 Streamed music](#adr-029-music-streams-through-audio-elements-not-pixisound)
 
 ---
 
@@ -214,7 +216,7 @@ inputs (cheap); relationship-changing operations validate the whole candidate wi
 
 **Why.** The UI, plugins, the console API and AI agents must behave identically and be
 explainable. A pure function can be dry-run, so a batch can be applied all-or-nothing and a
-refusal can carry a precise reason. Action payload schemas in core let the bridge and the
+refusal can carry a precise reason. Action payload schemas in core let the AI tools and the
 editor share one contract.
 
 **Consequences.** To change what an edit does, change `projectOps`, never a component. A
@@ -313,6 +315,8 @@ never ships something that cannot run. `game.json` exists because static hosts c
 directories.
 
 ## ADR-018: Companion bridge topology and security
+
+> **Superseded by [ADR-028](#adr-028-the-editor-is-the-ai-harness).** The relay, its protocol and the reference agent were removed.
 
 **Decision.** The **editor dials out** to a local relay (default `ws://localhost:8080`);
 agents dial in. The relay routes requests to the editor and answers back to the asking
@@ -439,7 +443,7 @@ later choice. With several editor tabs open, only the tab that clicks Reload is 
    exported from it, with WebGL through SwiftShader. A GitHub Actions workflow runs the suite on every pull request (once,
    on the pull request merged into its base) and on every push to `main`.
 2. Tests act through the UI and read the result back through `window.RPGStudio.query`, the read path an AI agent already has.
-3. Anything outside the page is real where it can be: the companion tests start the real relay and agent library, the game tests
+3. Anything outside the page is real where it can be: the game tests
    serve the real export over HTTP, the folder tests give the editor real directory handles from the browser's private file
    system and stub only the picker.
 4. A test is required, in the same piece of work, for every non-trivial feature and every browser-visible bug fix. A bug found by
@@ -496,7 +500,7 @@ a panel. Pausing stops the ticker rather than ignoring input so an idle preview 
   mounted at a time, so there is one WebGL context at a time.
 - The in-process preview does not prove the exported bundle works (minification, relative URLs, `file://`). The existing
   exported-game end-to-end tests keep covering that.
-- Audio played from blob URLs has not been verified in a real browser, as is true of audio generally (see `engine.md`).
+- Music played from blob URLs is checked in Chromium by an end-to-end test ([ADR-029](#adr-029-music-streams-through-audio-elements-not-pixisound)).
 
 **Rejected.**
 
@@ -507,3 +511,49 @@ a panel. Pausing stops the ticker rather than ignoring input so an idle preview 
 - _Restarting the game on every change._ Simple, but it loses the player's place on every brush stroke.
 - _A separate Stop state._ Leaving the tab already frees the WebGL context and memory; a second way to do the same adds a state
   and a button for no gain.
+
+## ADR-028: The editor is the AI harness
+
+**Decision.** RPG Studio runs the agent itself. The user supplies an endpoint, a key and a model; the editor supplies the
+instructions, about thirty tools, the loop, approvals and a chat panel. This replaces the companion bridge (ADR-018), in which an
+outside agent drove the editor over a local WebSocket.
+
+1. **It is optional.** Every feature works without a model. A capability that only the assistant has is a gap to close.
+2. **Browser only.** Requests go from the page to the endpoint. We run no server, see no traffic and hold no keys.
+3. **Two wire formats**, Anthropic messages and OpenAI chat completions, behind one interface in `packages/harness`. Between them they
+   reach almost every hosted and local model.
+4. **Tools are shaped for a model, not a mirror of the actions.** `paint_map` takes a drawing with a legend; `draw_image` takes shapes and
+   pixel rows; `compose_music` takes notes; `playtest` plays the game headlessly and reports what a player would see. All changes still end in
+   `applyProjectAction`.
+5. **Trust comes from undo first, questions second.** One message is one undo step, with a checkpoint that covers files. By default it asks only
+   before what cannot be undone, and always before running code.
+
+**Why.** The bridge needed Node.js, a clone of the repository, a relay, an allow-list and an agent the user had to write. Hardly anyone making a
+game would get that far. A key and a chat box is what people already know.
+
+**Consequences.**
+
+- The endpoint must allow requests from web pages (CORS). Some providers do not; OpenRouter or a local proxy covers them.
+- A key in browser storage can be read by any code in the page, including plugins run by the Play tab. It is kept for the tab only unless the user
+  chooses otherwise, and the guide says to open only trusted projects.
+- The chat is held in memory. Durable knowledge about the game belongs in the project's design notes, where the user can edit it.
+- Outside agents can no longer connect. `window.RPGStudio` remains for scripts in the page.
+- When a model declines a request on safety grounds the user is told; there is no automatic switch to another model.
+
+**Rejected.**
+
+- _Keeping the bridge beside it._ Two ways in, twice the security surface, for few users.
+- _An agent framework or the Vercel AI SDK._ The loop is about 200 lines, and we need control over approvals, compaction and tolerance of odd servers.
+- _A proxy server of ours._ It would solve CORS and hide keys from the page, but we would then hold everyone's keys and traffic.
+- _Exposing the project actions directly as tools._ Models paint maps badly cell by cell, and it costs many times the tokens.
+
+## ADR-029: Music streams through audio elements, not `@pixi/sound`
+
+**Decision.** BGM and BGS play in `HTMLAudioElement`s that `pixiSoundBackend.ts` manages. `@pixi/sound` plays only decoded sounds (ME, SE).
+
+**Why.** `@pixi/sound` streams only while its global `useLegacy` flag is set. We used to set the flag just while creating a sound, but a sound
+looks its context up again when it starts, found the Web Audio one, threw `context.on is not a function` and stayed silent: **no exported game had
+background music.** The mocks could not show it; the first end-to-end test with music did.
+
+**Consequences.** We handle pause, resume and the first-gesture unlock for streams ourselves. `preservesPitch` is off so that a cue's `pitch`
+works as it does for effects.

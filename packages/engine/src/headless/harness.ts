@@ -155,7 +155,9 @@ export const createHeadlessGame = (
     if (!path) return { reached: false, ticks: 0, reason: 'no-path' }
 
     for (let ticks = 0; ticks < maxTicks; ticks++) {
-      if (game.state.foreground) return { reached: false, ticks, reason: 'event' }
+      // A door may transfer the player and end within one tick: the route is for the old map.
+      if (game.state.foreground || game.state.map !== map)
+        return { reached: false, ticks, reason: 'event' }
       const here = anchor()
       if (pointsEqual(here, target) && movement.target === null) return { reached: true, ticks }
       const index = path.findIndex((cell) => pointsEqual(cell, here))

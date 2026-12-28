@@ -15,6 +15,7 @@ import {
   type Result,
   type SetCollisionPayload,
   type SetLayerPropsPayload,
+  type SetMapPropsPayload,
   type SetTilesPayload,
   type Tilemap,
   type UpdateMetaPayload,
@@ -34,8 +35,8 @@ import { floodFillCells } from './floodFill.ts'
 
 /**
  * Pure project transformations. Every project-editing action is applied by one
- * of these functions: the Redux reducers call them, and so does the companion
- * bridge, which can therefore report *why* an AI action was rejected without
+ * of these functions: the Redux reducers call them, and so do the AI
+ * assistant's tools, which can therefore report *why* an action was rejected without
  * dispatching it. Each returns a new project (sharing untouched parts with the
  * old one) or an error message; none mutates its input.
  */
@@ -200,6 +201,20 @@ const resizeMap = (
 const renameMap = (project: Project, { mapId, name }: RenameMapPayload): Result<Project> =>
   withMap(project, mapId, (map) => ok({ ...map, name }))
 
+const setMapProps = (project: Project, p: SetMapPropsPayload): Result<Project> =>
+  withMap(project, p.mapId, ({ bgm: oldBgm, bgs: oldBgs, ...map }) => {
+    // Undefined keeps what is there; null takes it away (an absent key, never an explicit undefined).
+    const bgm = p.bgm === undefined ? oldBgm : p.bgm
+    const bgs = p.bgs === undefined ? oldBgs : p.bgs
+    return ok({
+      ...map,
+      ...(p.tileset === undefined ? {} : { tileset: p.tileset }),
+      ...(p.tileSize === undefined ? {} : { tileSize: p.tileSize }),
+      ...(bgm ? { bgm } : {}),
+      ...(bgs ? { bgs } : {}),
+    })
+  })
+
 const deleteMap = (project: Project, { mapId }: DeleteMapPayload): Result<Project> => {
   if (!findMap(project, mapId)) return fail(`Map ${mapId} does not exist`)
   if (project.meta.startMapId === mapId) return fail('Cannot delete the map the game starts on')
@@ -331,6 +346,8 @@ export const applyProjectAction = (project: Project, action: ProjectAction): Res
       return resizeMap(project, action.payload)
     case 'project/renameMap':
       return renameMap(project, action.payload)
+    case 'project/setMapProps':
+      return setMapProps(project, action.payload)
     case 'project/deleteMap':
       return deleteMap(project, action.payload)
     case 'project/addLayer':

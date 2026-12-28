@@ -1,3 +1,4 @@
+export * from './audio/index.ts'
 export * from './base64.ts'
 export * from './events/index.ts'
 export * from './json.ts'

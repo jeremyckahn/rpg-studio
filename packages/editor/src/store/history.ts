@@ -13,9 +13,10 @@ export interface HistoryHostState {
   readonly history: HistoryState
 }
 
-const UNDOABLE: ReadonlySet<string> = new Set(
-  ProjectActionSchema.options.map((option) => option.shape.type.value),
-)
+const UNDOABLE: ReadonlySet<string> = new Set([
+  ...ProjectActionSchema.options.map((option) => option.shape.type.value),
+  projectActions.projectReverted.type,
+])
 
 interface RecordedAction {
   readonly type: string

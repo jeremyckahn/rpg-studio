@@ -15,6 +15,10 @@ const valid = [
   { type: 'project/resizeMap', payload: { mapId: 1, width: 30, height: 30 } },
   { type: 'project/renameMap', payload: { mapId: 1, name: 'Town' } },
   { type: 'project/deleteMap', payload: { mapId: 2 } },
+  {
+    type: 'project/setMapProps',
+    payload: { mapId: 1, tileset: 'img/tilesets/cave.png', bgm: { name: 'cave' }, bgs: null },
+  },
   { type: 'project/addLayer', payload: { mapId: 1, name: 'Fog' } },
   { type: 'project/removeLayer', payload: { mapId: 1, layer: 2 } },
   { type: 'project/setLayerProps', payload: { mapId: 1, layer: 0, visible: false, above: true } },
@@ -46,7 +50,7 @@ describe('ProjectActionSchema', () => {
   it('covers every action type exactly once in the examples', () => {
     const types = ProjectActionSchema.options.map((option) => option.shape.type.value)
     expect(new Set(valid.map((v) => v.type))).toEqual(new Set(types))
-    expect(types).toHaveLength(16)
+    expect(types).toHaveLength(17)
   })
 
   it('accepts a history group so a series of actions undoes as one step', () => {
@@ -112,6 +116,11 @@ describe('ProjectActionSchema', () => {
       payload: { table: 'weapons', record: { id: 1, name: 'x' } },
     }
     expect(ProjectActionSchema.safeParse(badTable).success).toBe(false)
+  })
+
+  it('adds nothing to a partial updateMeta, which would reset the settings left out', () => {
+    const action = { type: 'project/updateMeta', payload: { changes: { name: 'x' } } }
+    expect(ProjectActionSchema.parse(action)).toEqual(action)
   })
 
   it('does not allow changing the project format marker through updateMeta', () => {

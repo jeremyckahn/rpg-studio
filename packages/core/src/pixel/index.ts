@@ -1,4 +1,6 @@
 export * from './defaultTileset.ts'
+export * from './draw.ts'
+export * from './mapImage.ts'
 export * from './matrix.ts'
 export * from './piskel.ts'
 export * from './png.ts'

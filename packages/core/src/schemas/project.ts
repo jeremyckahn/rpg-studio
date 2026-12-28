@@ -19,6 +19,8 @@ export const PluginIdSchema = z
     error: 'Plugin ids are lowercase, dot-separated and may contain dashes',
   })
 
+export const MAX_NOTES_LENGTH = 20_000
+
 const IdKeySchema = z.string().regex(/^[1-9]\d*$/)
 
 export const ProjectMetaSchema = z.strictObject({
@@ -36,6 +38,11 @@ export const ProjectMetaSchema = z.strictObject({
   plugins: z.array(PluginIdSchema).default([]),
   switchNames: z.record(IdKeySchema, z.string().max(64)).default({}),
   variableNames: z.record(IdKeySchema, z.string().max(64)).default({}),
+  /**
+   * The author's design notes: story, style, plans. For people and the AI assistant while the
+   * game is being made; the engine never reads them and an exported game does not contain them.
+   */
+  notes: z.string().max(MAX_NOTES_LENGTH).optional(),
 })
 export type ProjectMeta = z.infer<typeof ProjectMetaSchema>
 

@@ -36,6 +36,7 @@
     "@reduxjs/toolkit": "^2.13.0",
     "@rpgstudio/core": "workspace:*",
     "@rpgstudio/engine": "workspace:*",
+    "@rpgstudio/harness": "workspace:*",
     "fflate": "^0.8.3",
     "immer": "^11.1.21",
     "pixel-pal": "0.0.3",
@@ -46,17 +47,14 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@rpgstudio/companion-bridge": "workspace:*",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.1.1",
     "jsdom": "^30.1.2",
     "vite-plugin-pwa": "^2.0.0",
-    "workbox-window": "^7.4.1",
-    "ws": "^8.22.0"
+    "workbox-window": "^7.4.1"
   }
 }

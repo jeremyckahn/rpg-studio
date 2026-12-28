@@ -7,16 +7,8 @@ import { PropertiesPanel } from '../components/PropertiesPanel.tsx'
 import { createPixelPalPanel } from '../pixelPal/PixelPalPanel.tsx'
 import { PreviewDebugPanel } from '../preview/PreviewDebugPanel.tsx'
 import { createPreviewPanel } from '../preview/PreviewWorkspace.tsx'
-import { PREVIEW_PANEL_ID } from '../store/slices/editorUi.ts'
 import { type EditorCapabilities } from './editorHost.ts'
-
-/** Panel ids of the first-party plugins, shared with `editorUi.workspacePanel`. */
-export const PANEL_IDS = {
-  map: 'rpgstudio.map-editor',
-  database: 'rpgstudio.database',
-  pixel: 'rpgstudio.pixel-editor',
-  preview: PREVIEW_PANEL_ID,
-} as const
+import { PANEL_IDS } from './panelIds.ts'
 
 /**
  * The map editor, database editor and sprite editor are ordinary plugins that

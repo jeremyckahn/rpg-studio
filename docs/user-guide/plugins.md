@@ -36,4 +36,6 @@ So today you can write **game-side** plugins that extend the engine in your expo
 
 ## Writing one
 
+The [AI assistant](ai-assistant.md) can write game-side plugins for you. It tries the code out first, and asks before it adds it to your project.
+
 The full contract is in the repository, with a worked example: [`docs/plugins.md`](../plugins.md). It covers the manifest format, capabilities, lifecycle and ordering between plugins, how a plugin declares data schemas, and how to test a plugin without a browser.

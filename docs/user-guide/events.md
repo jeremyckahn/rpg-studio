@@ -2,7 +2,7 @@
 
 **Events** make a map come alive: characters who talk, doors that lead somewhere, chests that open once, cutscenes. An event is a small script attached to a cell on a map.
 
-There is no visual event editor yet. You write events as **JSON** in the **Properties** panel, under **Events (JSON)**. The editor checks everything you write and explains mistakes, so it is hard to break your project by accident. If you would rather not write JSON by hand, an [AI agent](ai-companion.md) can write events for you.
+There is no visual event editor yet. You write events as **JSON** in the **Properties** panel, under **Events (JSON)**. The editor checks everything you write and explains mistakes, so it is hard to break your project by accident. If you would rather not write JSON by hand, the [AI assistant](ai-assistant.md) can write events for you.
 
 ## The big picture
 
@@ -383,7 +383,7 @@ No `graphic` means invisible. It still triggers when the player steps on it.
 
 ## Tips and gotchas
 
-- **Test often.** Export or use an [AI agent](ai-companion.md) to try things; small steps keep errors easy to find.
+- **Test often.** Use the [Play tab](playtesting.md), or have the [AI assistant](ai-assistant.md) play it through; small steps keep errors easy to find.
 - Keep ids unique within a map. The same ids can be reused on different maps.
 - A solid event (`solid: true`) with the `touch` trigger starts when the player **bumps** into it.
 - A message waits for the player's confirm. A `parallel` event never receives that confirm, so **do not use `ShowText` in a `parallel` page**: the message would stay on screen and that page would stop.

@@ -101,6 +101,14 @@ describe('buildExportEntries', () => {
     expect(bundle.files.some((path) => path.includes('piskel'))).toBe(false)
   })
 
+  it('leaves the author’s design notes out of the game', () => {
+    const project = projectWith({ notes: 'The butler did it.' })
+    const { entries } = buildExportEntries({ project, assets: newAssets(), engine })
+    const text = decode(entries['project.json'])
+    expect(text).not.toContain('butler')
+    expect(text).not.toContain('"notes"')
+  })
+
   it('leaves out files that are not game assets', () => {
     const assets = newAssets({
       'img/notes.txt': 'hi',

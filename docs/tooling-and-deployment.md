@@ -6,7 +6,7 @@
   "Cannot find native binding". Vercel runs the project on Node 24.x.
 - **pnpm 12.8.1**, pinned by `packageManager`. Workspace: `pnpm-workspace.yaml` (`packages/*`, plus
   `allowBuilds: { esbuild: false }`).
-- No Turborepo; `pnpm -r run build` builds in topological order (core → engine and companion-bridge → editor, since the editor devDepends on the bridge).
+- No Turborepo; `pnpm -r run build` builds in topological order (core → engine and harness → editor).
 
 ```
 tsconfig.base.json     strict compiler options shared by everyone
@@ -51,8 +51,7 @@ Every package `exports` map looks like:
 | `workspaceServerDeps`          | tells Vitest to _inline_ `@rpgstudio/*` so Vite (not Node) resolves them                   |
 | `libConfig({ entry, target })` | library-mode build: ES modules, every bare import external, sourcemaps, names `[entry].js` |
 
-CLI tools that run TypeScript directly use the same idea: `tsx --conditions=source` (see
-`companion-bridge` `dev`/`demo`). Plain `node --experimental-strip-types` cannot run files that use TypeScript
+CLI tools that run TypeScript directly use the same idea: `tsx --conditions=source`. Plain `node --experimental-strip-types` cannot run files that use TypeScript
 parameter properties (core's error classes do), so scripts that need core use its built `dist`
 (`scripts/generate-icons.ts` imports `@rpgstudio/core`, so build core first).
 
@@ -73,12 +72,12 @@ parameter properties (core's error classes do), so scripts that need core use it
 
 ## 5. Builds
 
-| Command                                        | Output                                                                                                                                              |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`                                   | each package's `dist/` (library JS + `.d.ts`); `engine` also builds `dist-player/player.js`; `companion-bridge` builds `dist/cli.js` with a shebang |
-| `pnpm build:app`                               | `packages/editor/dist-app/`: the PWA, plus `engine/player.js` and `pixel-pal/`                                                                      |
-| `pnpm --filter @rpgstudio/engine build:player` | only the player bundle                                                                                                                              |
-| `pnpm --filter @rpgstudio/editor icons`        | regenerate `public/icons/*` with our own PNG encoder                                                                                                |
+| Command                                        | Output                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm build`                                   | each package's `dist/` (library JS + `.d.ts`); `engine` also builds `dist-player/player.js` |
+| `pnpm build:app`                               | `packages/editor/dist-app/`: the PWA, plus `engine/player.js` and `pixel-pal/`              |
+| `pnpm --filter @rpgstudio/engine build:player` | only the player bundle                                                                      |
+| `pnpm --filter @rpgstudio/editor icons`        | regenerate `public/icons/*` with our own PNG encoder                                        |
 
 Order matters for `build:app`: the editor's Vite plugin (`scripts/enginePlayerPlugin.ts`) copies
 `packages/engine/dist-player/player.js` into the app and **errors if it is missing**, which is why the root `dev` script
@@ -220,4 +219,4 @@ The app ships the prebuilt [`pixel-pal`](https://www.npmjs.com/package/pixel-pal
 ## 9. Local developer tooling
 
 `.claude/launch.json` is git-excluded (`.git/info/exclude`) and only defines preview servers for browser verification
-(`editor` on 5173, `companion` on 8080). It is not part of the project.
+(`editor` on 5173). It is not part of the project.

@@ -42,7 +42,8 @@ Saving is deterministic: stable ordering, two-space indentation and a trailing n
   "startGold": 0,
   "plugins": [],
   "switchNames": { "1": "Met the king" },
-  "variableNames": { "1": "Conversations with the guide" }
+  "variableNames": { "1": "Conversations with the guide" },
+  "notes": "A short game about a guide who has lost her map."
 }
 ```
 
@@ -55,8 +56,9 @@ Saving is deterministic: stable ordering, two-space indentation and a trailing n
 | `startGold`                                        | Starting gold                                                                              |
 | `plugins`                                          | Ids of enabled plugins (folders under `plugins/`)                                          |
 | `switchNames`, `variableNames`                     | Optional labels, keyed by the number as a string                                           |
+| `notes`                                            | Optional design notes: your plans for the game. Left out of an exported game.              |
 
-The editor edits the start map, X, Y and the name in the **Properties** panel. The other fields are edited in this file; re-open the project afterwards.
+The editor edits the start map, X, Y, the name and the notes in the **Properties** panel. The other fields are edited in this file; re-open the project afterwards.
 
 ## data/\*.json
 

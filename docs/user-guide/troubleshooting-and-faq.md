@@ -94,9 +94,13 @@ Press a key or tap once (browsers block audio until you interact). Check the fil
 
 The game shows an on-screen D-pad and **A** button on touch devices. If they are not showing, the device did not report a touch screen. See [Mobile and Touch](mobile-and-touch.md).
 
-## AI companion
+## AI assistant
 
-See [AI Companion](ai-companion.md#troubleshooting-the-connection).
+See [AI Assistant](ai-assistant.md#troubleshooting).
+
+### Do I need the AI assistant?
+
+No. It is optional, and nothing is sent anywhere unless you connect a model.
 
 ## Still stuck?
 

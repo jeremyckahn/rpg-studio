@@ -10,14 +10,15 @@ import {
   MAX_LAYERS,
   MAX_MAP_DIMENSION,
   TileIdSchema,
+  AudioRefSchema,
   TileSizeSchema,
 } from './tilemap.ts'
 
 /**
  * The project-editing actions of the editor's Redux store, as serialisable
  * `{ type, payload }` objects. These schemas are the contract for everything
- * that changes a project: the UI dispatches them, and the companion bridge
- * validates untrusted AI input against them before it reaches the store.
+ * that changes a project: the UI dispatches them, and the AI assistant's tools and
+ * the console API validate untrusted input against them before it reaches the store.
  */
 
 const MapIdSchema = IdSchema
@@ -105,6 +106,16 @@ export type ResizeMapPayload = z.infer<typeof ResizeMapPayloadSchema>
 export const RenameMapPayloadSchema = z.strictObject({ mapId: MapIdSchema, name: NameSchema })
 export type RenameMapPayload = z.infer<typeof RenameMapPayloadSchema>
 
+/** Everything about a map besides its name, size and contents. Null removes the music or sound. */
+export const SetMapPropsPayloadSchema = z.strictObject({
+  mapId: MapIdSchema,
+  tileset: AssetPathSchema.optional(),
+  tileSize: TileSizeSchema.optional(),
+  bgm: AudioRefSchema.nullable().optional(),
+  bgs: AudioRefSchema.nullable().optional(),
+})
+export type SetMapPropsPayload = z.infer<typeof SetMapPropsPayloadSchema>
+
 export const DeleteMapPayloadSchema = z.strictObject({ mapId: MapIdSchema })
 export type DeleteMapPayload = z.infer<typeof DeleteMapPayloadSchema>
 
@@ -154,8 +165,24 @@ export const RemoveMapEventPayloadSchema = z.strictObject({
 })
 export type RemoveMapEventPayload = z.infer<typeof RemoveMapEventPayloadSchema>
 
+const Meta = ProjectMetaSchema.shape
+
+/**
+ * Only the fields that are present change. The defaults of `ProjectMetaSchema` are taken off:
+ * `.partial()` keeps them, so parsing `{ name }` would fill in an empty party, no gold and no
+ * plugins, and applying the parsed action would wipe the real ones.
+ */
 export const UpdateMetaPayloadSchema = z.strictObject({
-  changes: ProjectMetaSchema.omit({ format: true, formatVersion: true }).partial(),
+  changes: ProjectMetaSchema.omit({ format: true, formatVersion: true })
+    .extend({
+      startDirection: Meta.startDirection.unwrap(),
+      startParty: Meta.startParty.unwrap(),
+      startGold: Meta.startGold.unwrap(),
+      plugins: Meta.plugins.unwrap(),
+      switchNames: Meta.switchNames.unwrap(),
+      variableNames: Meta.variableNames.unwrap(),
+    })
+    .partial(),
 })
 export type UpdateMetaPayload = z.infer<typeof UpdateMetaPayloadSchema>
 
@@ -167,6 +194,7 @@ export const ProjectActionSchema = z.discriminatedUnion('type', [
   action('project/createMap', CreateMapPayloadSchema),
   action('project/resizeMap', ResizeMapPayloadSchema),
   action('project/renameMap', RenameMapPayloadSchema),
+  action('project/setMapProps', SetMapPropsPayloadSchema),
   action('project/deleteMap', DeleteMapPayloadSchema),
   action('project/addLayer', AddLayerPayloadSchema),
   action('project/removeLayer', RemoveLayerPayloadSchema),

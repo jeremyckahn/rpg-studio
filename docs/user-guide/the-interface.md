@@ -6,7 +6,7 @@ RPG Studio has two layouts. On a **desktop or large tablet** (wider than 900 px)
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ RPG Studio  File Edit View │ ↶ ↷        Companion: off  My Game • │  menu bar
+│ RPG Studio  File Edit View │ ↶ ↷            Assistant  My Game • │  menu bar
 ├────────────┬─────────────────────────────────────┬───────────────┤
 │ Assets     │ [Map] [Play] [Database] [Sprite..]  │ Properties    │
 │ (files)    │ ┌─ toolbar ───────────────────────┐ │ Map           │
@@ -15,13 +15,14 @@ RPG Studio has two layouts. On a **desktop or large tablet** (wider than 900 px)
 │ Maps       │ │                                 │ │               │
 │ Layers     │ │          map canvas             │ │               │
 │ Tileset    │ │                                 │ │               │
-│            │ └─────────────────────────────────┘ │               │
+│            │ └─────────────────────────────────┘ │ Design notes  │
 └────────────┴─────────────────────────────────────┴───────────────┘
 ```
 
 - **Left column:** the **Assets** browser on top, then (on the Map tab) the **Tools** panel with maps, layers and the tileset palette.
 - **Centre:** tabs for the four workspaces, **Map**, **Play** (your game, running in the editor; see [Playing Your Game in the Editor](playtesting.md)), **Database** and **Sprite Editor**.
 - **Right column:** the **Properties** panel (Map tab only).
+- **Assistant:** when open, the chat with the [AI assistant](ai-assistant.md) is at the far right, on every tab. In a window narrower than 1400 px it takes the place of the right column.
 
 ## The menu bar
 
@@ -41,15 +42,19 @@ The project name appears at the right. A **•** after it means you have unsaved
 
 ### Edit
 
-**Undo** (Ctrl+Z) and **Redo** (Ctrl+Shift+Z or Ctrl+Y). The ↶ ↷ buttons in the bar do the same. Undo covers everything that changes your project (painting, resizing, layers, database edits, event edits, start position). It does not cover uploading or deleting assets, view settings, or edits you make inside the Sprite Editor before saving. Undo history is cleared when you open or create a project. A brush stroke, a flood fill or a batch from an AI agent each undo as one step.
+**Undo** (Ctrl+Z) and **Redo** (Ctrl+Shift+Z or Ctrl+Y). The ↶ ↷ buttons in the bar do the same. Undo covers everything that changes your project (painting, resizing, layers, database edits, event edits, start position). It does not cover uploading or deleting assets, view settings, or edits you make inside the Sprite Editor before saving. Undo history is cleared when you open or create a project. A brush stroke, a flood fill or everything the AI assistant did for one message each undo as one step.
 
 ### View
 
 Show or hide the **grid**, show or hide the **collision** overlay, **dim other layers**, and **zoom in/out**.
 
-### Companion
+### Assistant
 
-The button on the right shows **Companion: off / connecting… / connected** and opens the connection dialog. See [AI Companion](ai-companion.md).
+The button on the right opens and closes the optional [AI assistant](ai-assistant.md). While the assistant works it reads **Assistant: working…**, and **Assistant: needs you** when it waits for your permission.
+
+### ?
+
+Opens this guide.
 
 ## Keyboard shortcuts
 
@@ -62,7 +67,7 @@ The button on the right shows **Companion: off / connecting… / connected** and
 | Mouse wheel                        | Zoom the map (100%, 200%, 300%, 400%, 600%, 800%) |
 | Middle or right mouse drag         | Pan the map                                       |
 
-## The three workspaces
+## The workspaces
 
 - **Map**: paint tiles, set collision, manage maps and layers, write events. See [Building Maps](building-maps.md).
 - **Database**: edit actors, classes, items, skills and enemies in tables. See [Database](database.md).

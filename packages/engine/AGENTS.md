@@ -29,6 +29,7 @@ src/game/interpreter.ts    execute event commands; conditionHolds, setSwitch, se
 src/game/party.ts          stat growth, createPartyMember
 src/game/clock.ts          createFixedStepClock (frame time → ticks)
 src/headless/harness.ts    createHeadlessGame (simulateTicks, step, hold, walkTo…), recording audio
+src/headless/playtest.ts   runPlaytest: scripted steps → pass/fail and a transcript (the AI assistant's playtest)
 src/plugins/host.ts        createEnginePluginManager (ecs + audio capabilities)
 src/renderer/              pixelArt, viewport, characters, tilemapPlan, tilemap, textures, sprites, gameRenderer
 src/audio/                 manager (4 tiers), unlock, pixiSoundBackend

@@ -15,17 +15,16 @@ and every data shape is a Zod schema.
 packages/core              schemas, plugin manager, event bus, math, PNG/Piskel codecs   (no DOM, no UI)
 packages/engine            ECS game runtime, headless harness, PixiJS renderer, audio, player
 packages/editor            React/MUI authoring app, Redux store, map canvas, Pixel Pal, export, PWA
-packages/companion-bridge  local WebSocket relay + agent library + CLI for AI agents
-packages/e2e               Playwright end-to-end tests of the built editor, an exported game and the bridge
+packages/harness           provider-neutral AI agent harness: model providers, tool calls, agent loop   (no DOM, no UI)
+packages/e2e               Playwright end-to-end tests of the built editor, an exported game and the AI assistant
 tooling/                   shared Vite/Vitest config helpers and the docs checker
 docs/                      architecture, decisions, guides (start at docs/README.md)
 docs/user-guide/           the guide for people using the app (Markdown)
 ```
 
-Dependency direction is strictly `core ← engine ← editor`, and `core ← companion-bridge`.
-`core` must never import from another package. `editor` has `companion-bridge` only as
-a devDependency (for the end-to-end test). `e2e` depends on nothing at runtime: it drives the built app in a
-browser and, for the companion tests, starts the relay from `companion-bridge`'s build.
+Dependency direction is strictly `core ← engine ← editor`, and `core ← harness ← editor`.
+`core` must never import from another package, and `harness` knows nothing about RPG Studio. `e2e` depends on nothing at
+runtime: it drives the built app in a browser, with a scripted stand-in for the AI model.
 
 ## Commands
 
@@ -35,7 +34,6 @@ Requires Node.js 22+ and pnpm 12 (`packageManager` is pinned in `package.json`).
 | ---------------------------------------------------- | ------------------------------------------------------------------------ |
 | `pnpm install`                                       | Install (must exit 0; see Gotchas on blocked build scripts)              |
 | `pnpm dev`                                           | Build the engine player, then serve the editor on `:5173`                |
-| `pnpm dev:companion`                                 | Start the AI-agent relay on `ws://localhost:8080`                        |
 | `pnpm lint`                                          | ESLint, zero warnings allowed                                            |
 | `pnpm typecheck`                                     | `tsc --noEmit` for the root and every package                            |
 | `pnpm test`                                          | Vitest for every package (and the docs checker)                          |
@@ -88,7 +86,10 @@ failure, which once hid a failing `pnpm install` in this repo.
 6. **Pixel-perfect rendering.** `scaleMode: 'nearest'`, no antialiasing, integer zoom.
 7. **Two-headed plugins.** `shared` + `editor` + `engine` entries behind a
    `manifest.json`. The exported game must never load editor code. Details in [docs/plugins.md](docs/plugins.md).
-8. **End-to-end coverage for every non-trivial feature.** Stability is a requirement, and unit tests cannot see a canvas
+8. **The assistant can do what the user can, and the user what the assistant can.** AI is optional, never required. A new
+   editor or engine feature gets a tool (or a field on one) in `packages/editor/src/ai`, and a control in the UI
+   ([docs/ai-assistant.md](docs/ai-assistant.md#3-tools-packageseditorsrcaitools)).
+9. **End-to-end coverage for every non-trivial feature.** Stability is a requirement, and unit tests cannot see a canvas
    that stops redrawing or a menu that stops opening. See the next section.
 
 ## Where to look
@@ -102,7 +103,7 @@ failure, which once hid a failing `pnpm install` in this repo.
 | Work on the editor, store, undo, export    | [docs/editor.md](docs/editor.md)                                 |
 | Document a user-visible change             | [docs/user-guide/README.md](docs/user-guide/README.md)           |
 | Write or load a plugin                     | [docs/plugins.md](docs/plugins.md)                               |
-| Work on the AI bridge                      | [docs/companion-protocol.md](docs/companion-protocol.md)         |
+| Work on the AI assistant                   | [docs/ai-assistant.md](docs/ai-assistant.md)                     |
 | Add an action, command, query, panel, …    | [docs/extending.md](docs/extending.md)                           |
 | Write or fix tests                         | [docs/testing.md](docs/testing.md)                               |
 | Write or fix an end-to-end test            | [packages/e2e/AGENTS.md](packages/e2e/AGENTS.md)                 |
@@ -112,13 +113,13 @@ failure, which once hid a failing `pnpm install` in this repo.
 ## The user guide: keep it current
 
 [`docs/user-guide/`](docs/user-guide/README.md) is the guide for people **using** the app; the rest of `docs/` is for people
-changing the code. The app links to it (the **?** button in the menu bar and the companion dialog;
+changing the code. The app links to it (the **?** button in the menu bar and the assistant's settings;
 `packages/editor/src/links.ts`). The old GitHub wiki is retired and must not be edited.
 
 **Rule: whenever a change affects anything a user can see or do, update the user guide in the same commit, before
 you call it done.** That includes menu items and labels, tools, panels, gestures and keyboard shortcuts, event commands
 and their fields, file and folder formats, export contents, supported file types, limits and validation messages,
-mobile behaviour, companion setup, and anything added to or removed from the "Current Limitations" page. Removing a
+mobile behaviour, AI assistant setup, and anything added to or removed from the "Current Limitations" page. Removing a
 limitation is as important as documenting a feature. Unsure whether a change is user-visible? Update the guide.
 
 How:
@@ -139,7 +140,7 @@ Which page covers what:
 | Database tables and fields                       | `database`                                                                            |
 | Event commands, triggers, conditions             | `events`                                                                              |
 | Export, player, controls                         | `playing-and-exporting`, `mobile-and-touch`                                           |
-| Companion bridge, console API                    | `ai-companion`                                                                        |
+| AI assistant, console API                        | `ai-assistant`                                                                        |
 | Plugin system                                    | `plugins`                                                                             |
 | New features, fixed gaps, new gaps               | `current-limitations`, `troubleshooting-and-faq`, `README` (index), `getting-started` |
 
@@ -148,13 +149,13 @@ Renaming or removing a page: update `docs/user-guide/README.md`, every link to i
 
 ## End-to-end tests: cover every non-trivial feature
 
-`packages/e2e` holds Playwright tests that run the **built editor** (and an exported game, and the companion bridge) in
+`packages/e2e` holds Playwright tests that run the **built editor** (and an exported game, and the AI assistant) in
 real Chromium. They are what stops a refactor from quietly breaking something a user does. Details and traps:
 [packages/e2e/AGENTS.md](packages/e2e/AGENTS.md); the suite as a whole: [docs/testing.md](docs/testing.md#7-end-to-end-tests-playwright).
 
 **Rule: whenever you add or change a non-trivial feature, add or update end-to-end tests for it in the same piece of work,
 before you call it done.** "Non-trivial" means anything with behaviour a user can see or do: a menu item, tool, panel,
-dialog, gesture, keyboard shortcut, workspace, project action, event command, file or export format, asset type, companion
+dialog, gesture, keyboard shortcut, workspace, project action, event command, file or export format, asset type, assistant tool,
 query or action, mobile or offline behaviour, and every bug fix whose symptom was visible in the browser (the test is the
 regression test). A copy change or a pure refactor with no behaviour change does not need one; unsure means write it.
 
@@ -238,7 +239,7 @@ These are all documented in detail in [docs/troubleshooting.md](docs/troubleshoo
   package, shipped unmodified; change it in its own repository and update the version.
 - Do not make the editor or an agent write project data except through a validated
   project action (`applyProjectAction`). That single path is what keeps undo, validation
-  and the AI bridge consistent.
+  and the AI assistant consistent.
 - Do not import `@rpgstudio/editor` code from the engine, or React/MUI from `core`/`engine`.
 - Do not disable lint rules, loosen `tsconfig`, or skip tests to get green. Fix the cause. That includes the
   end-to-end tests: `test.fixme` is only for a documented, reported bug in the product.

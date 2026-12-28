@@ -1,4 +1,4 @@
-import { Alert, Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, MenuItem, Stack, TextField } from '@mui/material'
 import {
   type AudioRef,
   MAX_NOTES_LENGTH,
@@ -12,57 +12,11 @@ import { z } from 'zod'
 
 import { applyProjectAction, selectCurrentMap } from '../store/index.ts'
 import { projectActions } from '../store/slices/project.ts'
+import { soundNames } from './assetNames.ts'
+import { EventsSection } from './events/EventsSection.tsx'
+import { NamesSection } from './events/NamesSection.tsx'
+import { CommitField, FoldedSection, Section } from './fields.tsx'
 import { useAppDispatch, useAppSelector } from './services.tsx'
-
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <Box sx={{ mb: 2, px: 1 }}>
-    <Typography variant="overline" color="text.secondary">
-      {title}
-    </Typography>
-    <Stack spacing={1} sx={{ mt: 0.5 }}>
-      {children}
-    </Stack>
-  </Box>
-)
-
-interface CommitFieldProps {
-  label: string
-  value: string | number
-  onCommit: (value: string) => void
-  type?: 'text' | 'number'
-  /** Change this to throw away what was typed and show the stored value again (after a refusal). */
-  resetToken?: number
-}
-
-const CommitFieldInner = ({ label, value, onCommit, type = 'text' }: CommitFieldProps) => {
-  const [draft, setDraft] = useState(String(value))
-  const commit = (): void => {
-    if (draft !== String(value)) onCommit(draft)
-  }
-  return (
-    <TextField
-      size="small"
-      label={label}
-      type={type}
-      value={draft}
-      onChange={(event) => {
-        setDraft(event.target.value)
-      }}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit()
-      }}
-    />
-  )
-}
-
-/**
- * Field that commits on blur or Enter, so typing does not create undo steps.
- * Keyed by its value, so it starts over from the stored value when that changes.
- */
-const CommitField = (props: CommitFieldProps) => (
-  <CommitFieldInner key={`${String(props.value)}:${String(props.resetToken ?? 0)}`} {...props} />
-)
 
 const EventsEditor = ({ initial }: { initial: string }) => {
   const dispatch = useAppDispatch()
@@ -128,7 +82,7 @@ const EventsEditor = ({ initial }: { initial: string }) => {
   }
 
   return (
-    <Section title="Events (JSON)">
+    <>
       <TextField
         multiline
         minRows={6}
@@ -153,7 +107,7 @@ const EventsEditor = ({ initial }: { initial: string }) => {
       <Button size="small" variant="outlined" onClick={apply} disabled={text === initial}>
         Apply events
       </Button>
-    </Section>
+    </>
   )
 }
 
@@ -165,17 +119,13 @@ const EventsJson = () => {
   return <EventsEditor key={`${map.id}:${canonical}`} initial={canonical} />
 }
 
-const AUDIO_FILE = /\.(?:ogg|m4a|mp3|wav)$/i
-
 /** A map's tileset, tile size, music and ambience: the same settings the assistant has. */
 const MapLook = ({ map }: { map: Tilemap }) => {
   const dispatch = useAppDispatch()
   const paths = useAppSelector((state) => state.assets.paths)
   const tilesets = paths.filter((path) => /^img\/tilesets\/.+\.(?:png|gif|webp)$/i.test(path))
   const sound = (tier: 'bgm' | 'bgs', label: string, current: AudioRef | undefined) => {
-    const names = paths
-      .filter((path) => path.startsWith(`audio/${tier}/`) && AUDIO_FILE.test(path))
-      .map((path) => path.slice(`audio/${tier}/`.length).replace(AUDIO_FILE, ''))
+    const names = soundNames(paths, tier)
     return (
       <TextField
         select
@@ -357,6 +307,8 @@ export const PropertiesPanel = () => {
         </Section>
       ) : null}
 
+      <EventsSection />
+
       <Section title="Game start">
         <TextField
           select
@@ -417,7 +369,10 @@ export const PropertiesPanel = () => {
         />
       </Section>
 
-      <EventsJson />
+      <NamesSection />
+      <FoldedSection title="Events (JSON)">
+        <EventsJson />
+      </FoldedSection>
       <Notes />
     </Box>
   )

@@ -73,6 +73,10 @@ test.describe('game start', () => {
 
 test.describe('events (JSON)', () => {
   const events = (page: Page) => page.getByLabel('Map events JSON')
+  // The advanced view starts folded away.
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole('button', { name: 'Events (JSON)' }).click()
+  })
   const apply = (page: Page) => page.getByRole('button', { name: 'Apply events' })
 
   const npc = {

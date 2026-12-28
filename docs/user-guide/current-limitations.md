@@ -11,7 +11,6 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 
 - **New maps** always start on the default tileset, whose tiles are 16 pixels; choose another in the **Properties** panel afterwards.
 - The Collision tool only toggles solid cells; **one-way ledges** need a hand-edited map file or the AI assistant.
-- No map events panel or visual placement: events are written as JSON ([Events](events.md)).
 - No auto-tiling, copy and paste, or rectangle and ellipse tools. (Flood fill exists, and the AI assistant can fill rectangles.)
 
 ## Events and game systems
@@ -19,7 +18,8 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 - **No battles.** The database has enemies, skills, items and classes, but there is no battle system yet.
 - No menus, inventory or equipment screens, shops, or a save/load screen in the player.
 - Events have commands for **messages, switches, variables, map transfers, sound and music, waiting and branches**. Not yet: giving or taking items or gold, changing the party, moving or turning events, showing pictures, choices ("Yes / No"), loops, and labels.
-- Switch and variable **names** can only be set by editing `project.json`, or by the AI assistant.
+- In the event editor, commands move up and down within their own list. To move one into or out of a branch, add it again there or use the [JSON view](events.md#the-json-view).
+- The map marks events with a box; it does not draw their pictures. Use the Play tab to see them.
 - The game view is **20×15 tiles**, the same in portrait and landscape.
 
 ## The Play tab

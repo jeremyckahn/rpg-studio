@@ -6,9 +6,12 @@ import { type PreviewStart } from '../../preview/previewStart.ts'
 /**
  * `pan` drags the view instead of editing; it is the touch (and trackpad) alternative to Space + drag.
  * `play` edits nothing either: a click on a tile opens the Play tab with the game starting there, and
- * the tool you were using comes back.
+ * the tool you were using comes back. `event` places, selects and moves events.
  */
-export type MapTool = 'pencil' | 'fill' | 'eraser' | 'collision' | 'pan' | 'play'
+export type MapTool = 'pencil' | 'fill' | 'eraser' | 'collision' | 'event' | 'pan' | 'play'
+
+/** The workspace panel id of the Map tab. */
+export const MAP_PANEL_ID = 'rpgstudio.map-editor'
 
 /** The workspace panel id of the Play tab (`rpgstudio.preview`); `corePlugins` registers it under this id. */
 export const PREVIEW_PANEL_ID = 'rpgstudio.preview'
@@ -32,6 +35,12 @@ export interface FolderConflict {
   readonly leftoverCount: number
 }
 
+/** An event, named with its map because event ids are only unique within one. */
+export interface EventRef {
+  readonly mapId: number
+  readonly eventId: number
+}
+
 export interface EditorUiState {
   /** Id of the workspace panel in front. */
   readonly workspacePanel: string
@@ -40,6 +49,10 @@ export interface EditorUiState {
   readonly tool: MapTool
   /** The tool to return to when "Play from here" has been used. */
   readonly toolBeforePlay: MapTool
+  /** The highlighted event. It may have been deleted or undone since: read it with `selectSelectedEvent`. */
+  readonly selectedEvent: EventRef | null
+  /** The event open in the event editor dialog. */
+  readonly eventEditor: EventRef | null
   /** Tile id painted by the pencil and fill (1 is the first tileset cell). */
   readonly selectedTile: number
   readonly zoomIndex: number
@@ -67,11 +80,13 @@ export interface EditorUiState {
 }
 
 const initialState: EditorUiState = {
-  workspacePanel: 'rpgstudio.map-editor',
+  workspacePanel: MAP_PANEL_ID,
   selectedMapId: null,
   selectedLayer: 0,
   tool: 'pencil',
   toolBeforePlay: 'pencil',
+  selectedEvent: null,
+  eventEditor: null,
   selectedTile: 1,
   zoomIndex: DEFAULT_ZOOM_INDEX,
   showGrid: true,
@@ -122,6 +137,16 @@ export const editorUiSlice = createSlice({
       workspacePanel: PREVIEW_PANEL_ID,
       tool: state.tool === 'play' ? state.toolBeforePlay : state.tool,
     }),
+    eventSelected: (state, action: PayloadAction<EventRef | null>): EditorUiState => ({
+      ...state,
+      selectedEvent: action.payload,
+    }),
+    eventEditorOpened: (state, action: PayloadAction<EventRef>): EditorUiState => ({
+      ...state,
+      selectedEvent: action.payload,
+      eventEditor: action.payload,
+    }),
+    eventEditorClosed: (state): EditorUiState => ({ ...state, eventEditor: null }),
     tileSelected: (state, action: PayloadAction<number>): EditorUiState => ({
       ...state,
       selectedTile: Math.max(1, action.payload),
@@ -178,6 +203,8 @@ export const editorUiSlice = createSlice({
       ...state,
       selectedMapId: null,
       selectedLayer: 0,
+      selectedEvent: null,
+      eventEditor: null,
       openAssetPath: null,
       previewStart: null,
       savedRevision: 0,

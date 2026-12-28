@@ -36,6 +36,7 @@ Turn on **Dim inactive layers** (the layers icon in the toolbar) to fade every l
 | **Fill**           | paint bucket        | Floods a connected area of identical tiles on the current layer.                                                                                                                                                                   |
 | **Eraser**         | magic wand          | Clears tiles (sets them to empty) on the current layer.                                                                                                                                                                            |
 | **Collision**      | circle with a slash | Marks cells solid or passable. See below.                                                                                                                                                                                          |
+| **Events**         | waving person       | Places, selects and moves events; double-click one to edit it. See [Events](events.md#placing-events-on-the-map).                                                                                                                  |
 | **Pan**            | hand                | Dragging moves the view instead of painting. Handy on touch screens and trackpads.                                                                                                                                                 |
 | **Play from here** | play button         | Click a tile to open the **Play** tab with the game starting on it, instead of at the project's start. Changes nothing in the project, and your previous tool comes back. See [Play from a tile](playtesting.md#play-from-a-tile). |
 
@@ -86,4 +87,4 @@ At the bottom of the **Properties** panel is a space for your story, plans and r
 - Paint the ground first, then objects, then overlays; keep collision for last.
 - Use the Overlay layer for anything the player should walk _behind_ (tree canopies, roof edges).
 - Undo is your friend: every stroke is one step.
-- Events (NPCs, doors, chests) are added in the **Properties** panel; see [Events](events.md).
+- Events (NPCs, doors, chests) are placed with the **Events** tool; see [Events](events.md).

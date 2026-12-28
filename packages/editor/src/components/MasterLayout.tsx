@@ -15,27 +15,39 @@ import {
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { type PanelDefinition } from '../plugins/panelRegistry.ts'
-import { redo, selectIsDirty, undo } from '../store/index.ts'
+import { redo, selectEditedEventMap, selectIsDirty, undo } from '../store/index.ts'
 import { editorUiSlice } from '../store/slices/editorUi.ts'
 import { AssistantDialog, AssistantPanel } from './assistant/AssistantPanel.tsx'
 import { AssetBrowser } from './AssetBrowser.tsx'
 import { FolderConflictDialog } from './FolderConflictDialog.tsx'
+import { isTyping } from './keyboard.ts'
 import { MenuBar } from './MenuBar.tsx'
 import { useLayoutMode } from './useLayoutMode.ts'
-import { useAppDispatch, useAppSelector, useServices } from './services.tsx'
-
-const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+import { useAppDispatch, useAppSelector, useAppStore, useServices } from './services.tsx'
 
 /** Undo, redo and save from the keyboard, unless the user is typing in a field. */
 const useShortcuts = (): void => {
   const dispatch = useAppDispatch()
   const { session } = useServices()
+  const store = useAppStore()
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!(event.ctrlKey || event.metaKey)) return
       const key = event.key.toLowerCase()
+      if (selectEditedEventMap(store.getState())) {
+        // The dialog holds a draft the project does not have yet, so saving now would leave it out,
+        // and undoing would change the project unseen behind it.
+        if (key === 's') {
+          event.preventDefault()
+          dispatch(
+            editorUiSlice.actions.statusShown({
+              severity: 'warning',
+              text: 'Save or cancel the event first',
+            }),
+          )
+        }
+        return
+      }
       if (key === 's') {
         event.preventDefault()
         void session.save()
@@ -53,7 +65,7 @@ const useShortcuts = (): void => {
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [dispatch, session])
+  }, [dispatch, session, store])
 }
 
 /**

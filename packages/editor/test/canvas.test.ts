@@ -1,6 +1,7 @@
-import { CollisionFlags } from '@rpgstudio/core'
+import { CollisionFlags, createEmptyMap } from '@rpgstudio/core'
 import { describe, expect, it } from 'vitest'
 
+import { freeCell, newEvent } from '../src/canvas/events'
 import { centeredPan, clampPan, lineCells, panForZoom, screenToTile } from '../src/canvas/geometry'
 import { type PaintContext, createPaintController } from '../src/canvas/tools'
 import { createEditorStore, redo, undo } from '../src/store'
@@ -136,6 +137,54 @@ describe('paint controller', () => {
     })
   })
 
+  describe('the Events tool', () => {
+    const events = (handle: ReturnType<typeof setup>['handle']) =>
+      handle.store.getState().project.data.maps[0]?.events ?? []
+
+    it('places an event on an empty cell and selects it, as one undo step', () => {
+      const { handle, controller } = setup({ tool: 'event' })
+      controller.pointerDown({ x: 2, y: 1 })
+      controller.pointerMove({ x: 3, y: 1 })
+      controller.pointerUp()
+      expect(events(handle).at(-1)).toMatchObject({ id: 2, name: 'Event 2', x: 3, y: 1 })
+      expect(handle.store.getState().editorUi.selectedEvent).toEqual({ mapId: 1, eventId: 2 })
+      expect(handle.store.getState().history.past).toHaveLength(1)
+    })
+
+    it('selects an event without editing anything, and leaves the tiles alone', () => {
+      const { handle, controller } = setup({ tool: 'event' })
+      const before = handle.store.getState().project
+      controller.pointerDown({ x: 5, y: 3 })
+      controller.pointerUp()
+      expect(handle.store.getState().editorUi.selectedEvent).toEqual({ mapId: 1, eventId: 1 })
+      expect(handle.store.getState().project).toBe(before)
+    })
+
+    it('moves an event by dragging, in one undo step', () => {
+      const { handle, controller } = setup({ tool: 'event' })
+      controller.pointerDown({ x: 5, y: 3 })
+      controller.pointerMove({ x: 4, y: 3 })
+      controller.pointerMove({ x: 1, y: 2 })
+      controller.pointerMove({ x: 99, y: 2 }) // off the map: it stays at the last cell
+      controller.pointerUp()
+      expect(events(handle)).toMatchObject([{ id: 1, x: 1, y: 2 }])
+      handle.store.dispatch(undo())
+      expect(events(handle)).toMatchObject([{ id: 1, x: 5, y: 3 }])
+    })
+
+    it('does not drop an event on another, and says so', () => {
+      const { handle, controller } = setup({ tool: 'event' })
+      controller.pointerDown({ x: 2, y: 1 })
+      controller.pointerMove({ x: 5, y: 3 })
+      controller.pointerUp()
+      expect(events(handle)).toMatchObject([
+        { id: 1, x: 5, y: 3 },
+        { id: 2, x: 2, y: 1 },
+      ])
+      expect(handle.store.getState().editorUi.status?.text).toMatch(/already an event/)
+    })
+  })
+
   it('paints the clicked cell with the selected tile', () => {
     const { controller, tiles } = setup()
     controller.pointerDown({ x: 2, y: 1 })
@@ -252,5 +301,18 @@ describe('paint controller', () => {
     // Collision lives in its own array: no tile layer was touched.
     expect(tiles().every((t) => t === 1)).toBe(true)
     expect(tiles(1).every((t) => t === 0)).toBe(true)
+  })
+})
+
+describe('freeCell', () => {
+  const map = createEmptyMap({ id: 1, name: 'Tiny', width: 2, height: 1 })
+
+  it('takes the free cell nearest the middle, and none on a full map', () => {
+    expect(freeCell(map)).toEqual({ x: 1, y: 0 })
+    const one = { ...map, events: [newEvent(map, { x: 1, y: 0 })] }
+    expect(freeCell(one)).toEqual({ x: 0, y: 0 })
+    expect(freeCell({ ...one, events: [...one.events, newEvent(one, { x: 0, y: 0 })] })).toBe(
+      undefined,
+    )
   })
 })

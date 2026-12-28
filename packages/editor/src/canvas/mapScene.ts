@@ -22,6 +22,8 @@ export interface SceneState {
   readonly zoom: number
   readonly tool: MapTool
   readonly selectedTile: number
+  /** Id of the highlighted event. */
+  readonly selectedEvent: number | null
 }
 
 export interface MapScene {
@@ -51,6 +53,7 @@ const GRID_COLOR = 0xffffff
 const SOLID_COLOR = 0xff2244
 const LEDGE_COLOR = 0xffb020
 const EVENT_COLOR = 0x39c5ff
+const SELECTED_EVENT_COLOR = 0xffeb3b
 const HOVER_COLOR = 0xffffff
 const DIMMED_ALPHA = 0.4
 
@@ -104,6 +107,7 @@ export const createMapScene = async (container: HTMLElement): Promise<MapScene> 
     map: null as Tilemap | null,
     collision: null as Tilemap['collision'] | null,
     events: null as Tilemap['events'] | null,
+    selectedEvent: null as number | null,
     showCollision: false,
     showGrid: false,
     zoom: 0,
@@ -172,14 +176,15 @@ export const createMapScene = async (container: HTMLElement): Promise<MapScene> 
     })
   }
 
-  const drawEvents = (map: Tilemap): void => {
+  const drawEvents = (map: Tilemap, selected: number | null): void => {
     eventsGraphics.clear()
     const size = map.tileSize
     map.events.forEach((event) => {
+      const color = event.id === selected ? SELECTED_EVENT_COLOR : EVENT_COLOR
       eventsGraphics
         .rect(event.x * size + 1, event.y * size + 1, size - 2, size - 2)
-        .fill({ color: EVENT_COLOR, alpha: 0.28 })
-        .stroke({ width: Math.max(1, size / 16), color: EVENT_COLOR, alpha: 0.95 })
+        .fill({ color, alpha: 0.28 })
+        .stroke({ width: Math.max(1, size / 16), color, alpha: 0.95 })
     })
   }
 
@@ -294,12 +299,18 @@ export const createMapScene = async (container: HTMLElement): Promise<MapScene> 
       collisionGraphics.visible = state.showCollision
       if (state.showCollision) drawCollision(state.map)
     }
-    if (geometryChanged || drawn.events !== state.map.events) drawEvents(state.map)
+    if (
+      geometryChanged ||
+      drawn.events !== state.map.events ||
+      drawn.selectedEvent !== state.selectedEvent
+    )
+      drawEvents(state.map, state.selectedEvent)
 
     drawn = {
       map: state.map,
       collision: state.map.collision,
       events: state.map.events,
+      selectedEvent: state.selectedEvent,
       showCollision: state.showCollision,
       showGrid: state.showGrid,
       zoom,

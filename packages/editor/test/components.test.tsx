@@ -834,6 +834,7 @@ describe('PropertiesPanel', () => {
   it('shows each map its own events', async () => {
     const harness = createHarness()
     renderInApp(<PropertiesPanel />, harness)
+    await userEvent.click(screen.getByRole('button', { name: 'Events (JSON)' }))
     const box = () => screen.getByLabelText<HTMLTextAreaElement>('Map events JSON')
     const apply = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Apply events' })
     const select = async (mapId: number) => {
@@ -866,6 +867,7 @@ describe('PropertiesPanel', () => {
   it('applies edited events, validating them first', async () => {
     const harness = createHarness()
     renderInApp(<PropertiesPanel />, harness)
+    await userEvent.click(screen.getByRole('button', { name: 'Events (JSON)' }))
     const box = screen.getByLabelText('Map events JSON')
     const apply = screen.getByRole<HTMLButtonElement>('button', { name: 'Apply events' })
     // It starts as the map's stored events, shown in canonical form, with nothing to apply.

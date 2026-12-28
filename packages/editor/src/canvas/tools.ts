@@ -3,6 +3,7 @@ import { CollisionFlags, type Point, type Tilemap, inBounds } from '@rpgstudio/c
 import { type AppDispatch } from '../store/index.ts'
 import { type MapTool, editorUiSlice } from '../store/slices/editorUi.ts'
 import { projectActions } from '../store/slices/project.ts'
+import { eventAt, newEvent } from './events.ts'
 import { lineCells } from './geometry.ts'
 
 export interface PaintContext {
@@ -30,6 +31,17 @@ interface Stroke {
   readonly seen: ReadonlySet<string>
 }
 
+/** An event held by the pointer. */
+interface EventDrag {
+  /** Shared by placing and every step of the move, so they undo together. */
+  readonly group: string
+  readonly mapId: number
+  readonly eventId: number
+  readonly last: Point
+  /** The pointer is over another event, so the held one stayed behind. */
+  readonly blocked: boolean
+}
+
 const key = (cell: Point): string => `${cell.x},${cell.y}`
 
 /**
@@ -40,6 +52,8 @@ const key = (cell: Point): string => `${cell.x},${cell.y}`
  * - **Fill**: one `floodFill` on click.
  * - **Collision**: the first cell decides whether the stroke makes cells solid or
  *   clears them; dragging applies the same to every new cell.
+ * - **Events**: pressing an event selects it and dragging moves it; pressing an empty
+ *   cell places a new one. An event is never dropped on another.
  *
  * All actions of a stroke share a history group, so Undo reverts the whole stroke.
  */
@@ -50,6 +64,7 @@ export const createPaintController = (
   const prefix = Math.random().toString(36).slice(2, 8)
   let counter = 0
   let stroke: Stroke | null = null
+  let drag: EventDrag | null = null
 
   const solidAt = (map: Tilemap, cell: Point): boolean =>
     ((map.collision[cell.y * map.width + cell.x] ?? 0) & CollisionFlags.SOLID) !== 0
@@ -83,8 +98,34 @@ export const createPaintController = (
     }
   }
 
+  const grabEvent = (map: Tilemap, cell: Point, group: string): void => {
+    const existing = eventAt(map, cell)
+    const event = existing ?? newEvent(map, cell)
+    if (!existing) dispatch(projectActions.upsertMapEvent({ mapId: map.id, event }, group))
+    const ref = { mapId: map.id, eventId: event.id }
+    dispatch(editorUiSlice.actions.eventSelected(ref))
+    drag = { ...ref, group, last: cell, blocked: false }
+  }
+
+  const dragEvent = (held: EventDrag, cell: Point): void => {
+    if (cell.x === held.last.x && cell.y === held.last.y) return
+    const { map } = getContext()
+    const event = map.events.find((candidate) => candidate.id === held.eventId)
+    if (map.id !== held.mapId || !event || !inBounds(map, cell)) return
+    const other = eventAt(map, cell)
+    const blocked = other !== undefined && other.id !== event.id
+    drag = { ...held, last: cell, blocked }
+    if (blocked || (event.x === cell.x && event.y === cell.y)) return
+    dispatch(
+      projectActions.upsertMapEvent(
+        { mapId: map.id, event: { ...event, x: cell.x, y: cell.y } },
+        held.group,
+      ),
+    )
+  }
+
   return {
-    active: () => stroke !== null,
+    active: () => stroke !== null || drag !== null,
 
     pointerDown: (cell) => {
       const { map, layer, tool, tile } = getContext()
@@ -96,6 +137,11 @@ export const createPaintController = (
       }
       counter += 1
       const group = `${prefix}-${counter}`
+
+      if (tool === 'event') {
+        grabEvent(map, cell, group)
+        return
+      }
 
       if (tool === 'fill') {
         dispatch(
@@ -114,6 +160,10 @@ export const createPaintController = (
     },
 
     pointerMove: (cell) => {
+      if (drag) {
+        dragEvent(drag, cell)
+        return
+      }
       if (!stroke || (cell.x === stroke.last.x && cell.y === stroke.last.y)) return
       const path = lineCells(stroke.last, cell)
       const { tool } = getContext()
@@ -123,6 +173,15 @@ export const createPaintController = (
     },
 
     pointerUp: () => {
+      if (drag?.blocked) {
+        dispatch(
+          editorUiSlice.actions.statusShown({
+            severity: 'warning',
+            text: 'There is already an event on that cell',
+          }),
+        )
+      }
+      drag = null
       stroke = null
     },
   }

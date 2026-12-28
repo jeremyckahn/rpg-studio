@@ -171,12 +171,12 @@ Ctrl+Shift+Z / Ctrl+Y redo (not while typing in a field), Ctrl+S save.
 
 The first-party panels (`plugins/corePlugins.ts`):
 
-| Plugin id                | Registers                                                                                                                                |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `rpgstudio.map-editor`   | workspace `Map` (toolbar + `MapCanvas`), left `Tools` (maps, layers, tileset palette), right `Properties` (map, game start, events JSON) |
-| `rpgstudio.preview`      | workspace `Play` (`order: 15`, capabilities `ui` and `files:read`): the game, running in the editor (see "Play tab" below)               |
-| `rpgstudio.database`     | workspace `Database` (`DatabaseEditor`)                                                                                                  |
-| `rpgstudio.pixel-editor` | workspace `Sprite Editor` (`createPixelPalPanel({ read: ctx.readFiles, write: ctx.writeFiles })`)                                        |
+| Plugin id                | Registers                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rpgstudio.map-editor`   | workspace `Map` (toolbar + `MapCanvas`), left `Tools` (maps, layers, tileset palette), right `Properties` (map, events, game start, switches and variables, events JSON) |
+| `rpgstudio.preview`      | workspace `Play` (`order: 15`, capabilities `ui` and `files:read`): the game, running in the editor (see "Play tab" below)                                               |
+| `rpgstudio.database`     | workspace `Database` (`DatabaseEditor`)                                                                                                                                  |
+| `rpgstudio.pixel-editor` | workspace `Sprite Editor` (`createPixelPalPanel({ read: ctx.readFiles, write: ctx.writeFiles })`)                                                                        |
 
 Patterns to follow:
 
@@ -251,13 +251,28 @@ accepted only if `UpsertRecordPayloadSchema` accepts the record **and** `applyPr
 accepts it; otherwise the cell reverts and the reason is shown. `newRecord` builds a valid
 record through the table's own schema.
 
+### Event editor
+
+`components/events/`. The canvas part is the `event` map tool: `createPaintController` selects, places (`canvas/events.ts`) and drags
+events, and `SelectedEventBar` offers Edit and Delete over the map and listens for the Delete key. `editorUi.selectedEvent` and
+`editorUi.eventEditor` are `{ mapId, eventId }`; read the selection through `selectSelectedEvent`, because the event may be gone.
+
+`EventEditorDialog` edits a **draft** in component state, which may be invalid while it is typed (a blank number is `NaN`). Save parses it with
+`MapEventSchema`, tries `updateMeta` (names of switches and variables) and `upsertMapEvent` on a copy, and dispatches both in one history
+group. While it is open, `MasterLayout` keeps Ctrl+S and undo/redo from acting on the project behind it.
+
+Forms come from the schemas. `schemaForm.ts` (pure) reads `LeafCommandSchema`, `ConditionSchema`, `EventPageSchema` and
+`EventGraphicSchema` into `FormField`s (built on `describeField` from the database editor) and makes blank commands, labels and
+summaries; `SchemaFields.tsx` draws them, with pickers for `switchId`, `variableId`, `mapId` and the `name` of a `Play…` command, and a
+JSON field for anything it has no control for. `CommandList.tsx` is recursive: `ConditionalBranch` is the only command it knows by name.
+
 ### Map canvas
 
 `MapCanvas` creates a `MapScene` (`canvas/mapScene.ts`, imperative Pixi) and wires it to the store
 with plain subscriptions, so pointer moves never trigger React renders. The scene keeps one
 `CompositeTilemap` per layer and rebuilds a layer only when its object reference, the tileset
 texture or the map width changed (reducers keep untouched layers referentially equal). Overlays:
-grid (1 screen pixel wide at any zoom), collision (red cells, amber ledge bars), events (boxes),
+grid (1 screen pixel wide at any zoom), collision (red cells, amber ledge bars), events (boxes, the selected one yellow),
 hover preview. Interaction: left-drag paints; middle/right-drag, Space+drag or the **Pan** tool pans; wheel
 zooms about the cursor in steps `[1,2,3,4,6,8]`. **Touch:** `canvas/gestures.ts` (`reduceTouch`, pure) turns
 fingers into intents: one finger uses the current tool, but only starts a stroke after moving past a 10 px slop
@@ -265,7 +280,7 @@ fingers into intents: one finger uses the current tool, but only starts a stroke
 their midpoint and zoom a level each time the spread changes by 1.35x (zoom levels are whole numbers); a finger
 left after a pinch keeps panning rather than painting. `canvas/geometry.ts` (screen↔tile, zoom-about-point,
 pan clamp, Bresenham) and `canvas/tools.ts` (`createPaintController`: pencil, eraser, fill,
-collision; one history group per stroke; a collision stroke's first cell decides paint vs. clear)
+collision, events; one history group per stroke; a collision stroke's first cell decides paint vs. clear)
 are pure and unit-tested.
 
 ## 5. Plugins in the editor

@@ -30,6 +30,7 @@ A stroke only begins after your finger has moved a short distance, so putting do
 
 - Switch to the **Pan** tool when you want to move around with one hand.
 - Use **Play from here** (the play-button tool) and tap a tile to test from exactly there ([Playing Your Game in the Editor](playtesting.md#play-from-a-tile)).
+- With the **Events** tool, tap a cell to place an event or an event to select it, and drag to move it. **Edit** and **Delete** appear over the map; the [event editor](events.md#the-event-editor) fills the screen.
 - Use the **Tools** section for maps, layers and the tileset; collapse it while you paint big areas.
 - Undo and Redo are in the top bar. There is no Ctrl+Z on a phone, so use ↶.
 - The **Sprite Editor** (Pixel Pal) is built for touch: draw with a finger or stylus, pinch to zoom, tap with two fingers to undo and three to redo. Turn off **Draw with finger** in its menu to draw only with a stylus.

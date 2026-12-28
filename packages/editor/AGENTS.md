@@ -34,8 +34,9 @@ src/plugins/                  editorHost (capabilities), panelRegistry, corePlug
 src/components/               MasterLayout, MenuBar, AssetBrowser, MapEditorWorkspace, MapToolPanel, PropertiesPanel,
                               MapCanvas, services.tsx (context + typed hooks), useLayoutMode, useAssetUrl,
                               database/{DatabaseEditor, schemaColumns, records},
+                              events/{EventEditorDialog, CommandList, SchemaFields, schemaForm, EventsSection, …},
                               assistant/{AssistantPanel, AiSettingsDialog, ChatItems, Composer, markdown}
-src/canvas/                   mapScene (Pixi), geometry (pure), tools (paint controller), gestures (touch reducer)
+src/canvas/                   mapScene (Pixi), geometry (pure), tools (paint controller), events (pure), gestures (touch reducer)
 src/pixelPal/                 protocol, bridge, PixelPalPanel, textureInvalidation
 src/export/                   packager (pure; findGameProblems is shared with the preview), zip, archive, engineFiles (+ download helper)
 src/preview/                  the Play tab: previewController (run state, live reload), previewControls / previewReload /

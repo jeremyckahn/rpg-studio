@@ -26,7 +26,7 @@ const defOf = (schema: z.ZodType): ZodDef => schema.def
  * Looks through `optional`, `default` and `nullable` wrappers to the schema that
  * says what the value really is, remembering whether any of them made it optional.
  */
-const unwrap = (schema: z.ZodType): { inner: z.ZodType; optional: boolean } => {
+export const unwrap = (schema: z.ZodType): { inner: z.ZodType; optional: boolean } => {
   const def = defOf(schema)
   if (
     (def.type === 'optional' || def.type === 'default' || def.type === 'nullable') &&

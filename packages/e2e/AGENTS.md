@@ -157,6 +157,8 @@ spec file alone is longer than a quarter of the suite, split it into two files i
   fixture that builds the game in a throwaway editor tab and exports it; each test only serves those files (`serveFiles`)
   and plays them, so none boots the editor (`openEditor: false`). Treat its `entries` as read-only: a test that needs a
   broken game spreads them into a new object.
+- **Close the editor before playing an exported game.** Headless Chromium keeps drawing a page behind the current one. On a
+  two-core runner without a GPU, an open editor made a game start about three times slower, once slow enough to fail.
 - **Games are served over HTTP** (`serveFiles`) because the player fetches its data; `file://` does not work.
 - **Software GL.** The config passes `--use-angle=swiftshader` so Pixi has WebGL on machines without a GPU. Canvas snapshot
   comparisons are within one machine, never against stored images.

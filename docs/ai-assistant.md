@@ -40,7 +40,8 @@ graph LR
   their paths. Throw `ToolError` for an expected refusal.
 - **`createAgent`** (`agent.ts`) loops: compact if needed, ask, run the tool calls in order, repeat until the model stops calling.
   Every call gets a result even when stopped or refused, so the conversation is always valid to resume. It has a step limit.
-- **Compaction** (`compaction.ts`) shortens old tool output first, then has the model summarise older turns.
+- **Compaction** (`compaction.ts`) has the model write notes and replaces the whole conversation with them, plus the user's latest request word for word. Long tool output is shortened
+  in the transcript the notes are written from. The wording is general here; the editor passes its own (`COMPACTION_PROMPTS` in `systemPrompt.ts`).
 
 The history is only ever appended to between compactions, and the system prompt and tool list never change within a chat: that keeps
 provider prompt caches valid, which is most of the cost of a long run. Put anything that changes (the selected map, unsaved work) in

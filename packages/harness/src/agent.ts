@@ -1,4 +1,4 @@
-import { compactConversation, compactionThreshold } from './compaction.ts'
+import { type CompactionPrompts, compactConversation, compactionThreshold } from './compaction.ts'
 import {
   type AssistantMessage,
   type ContentPart,
@@ -57,6 +57,8 @@ export interface AgentOptions {
   readonly maxSteps?: number
   /** Overrides what the endpoint says (or does not say) about the model. */
   readonly contextWindow?: number | undefined
+  /** What to keep when a long conversation is replaced by notes; general wording if left out. */
+  readonly compactionPrompts?: CompactionPrompts
   /** Tries of one request before giving up. */
   readonly maxAttempts?: number
   readonly delay?: (ms: number, signal: AbortSignal) => Promise<void>
@@ -105,6 +107,7 @@ export const createAgent = (options: AgentOptions): Agent => {
     maxSteps = DEFAULT_MAX_STEPS,
     maxAttempts = DEFAULT_MAX_ATTEMPTS,
     delay = defaultDelay,
+    compactionPrompts,
   } = options
   let { provider, contextWindow } = options
   let history: readonly Message[] = []
@@ -183,6 +186,7 @@ export const createAgent = (options: AgentOptions): Agent => {
       messages: pending ? history.slice(0, -1) : history,
       ...(pending ? { pending } : {}),
       contextWindow: await windowSize(run.signal),
+      prompts: compactionPrompts,
       signal: run.signal,
     })
     history = [message]

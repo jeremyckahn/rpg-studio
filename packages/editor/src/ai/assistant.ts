@@ -33,7 +33,7 @@ import {
   restoreCheckpoint,
   takeCheckpoint,
 } from './checkpoints.ts'
-import { SYSTEM_PROMPT, editorContext } from './systemPrompt.ts'
+import { COMPACTION_PROMPTS, SYSTEM_PROMPT, editorContext } from './systemPrompt.ts'
 import { type Attachment, type PlanStep } from './toolHost.ts'
 import { createEditorTools } from './tools/index.ts'
 
@@ -439,6 +439,7 @@ export const createAssistant = ({
       agent ??= createAgent({
         provider,
         system: SYSTEM_PROMPT,
+        compactionPrompts: COMPACTION_PROMPTS,
         tools,
         contextWindow: settings.provider.contextWindow,
         ...(delay ? { delay } : {}),

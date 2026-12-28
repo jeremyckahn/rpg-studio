@@ -287,6 +287,23 @@ describe('compaction', () => {
     })
   })
 
+  it('uses the prompts of the application when it has its own', async () => {
+    const { agent, requests } = agentWith(
+      [say('First', { usage: big }), say('NOTES'), say('Second')],
+      {
+        compactionPrompts: { instructions: 'Keep the recipes.', opening: 'Here is the cookbook.' },
+      },
+      { contextWindow: 10_000 },
+    )
+    await agent.run([textPart('One')], { signal: never() })
+    await agent.run([textPart('Two')], { signal: never() })
+    expect(requests()[1]?.system).toBe('Keep the recipes.')
+    const [opening] = requests()[2]?.messages ?? []
+    expect(opening?.role === 'user' && contentText(opening.content)).toContain(
+      'Here is the cookbook.',
+    )
+  })
+
   it('fits even a very long transcript into a small model', async () => {
     const { agent, requests } = agentWith(
       [say('x'.repeat(200_000), { usage: big }), say('NOTES'), say('OK')],

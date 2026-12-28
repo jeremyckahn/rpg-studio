@@ -52,16 +52,26 @@ export const renderTranscript = (messages: readonly Message[]): string =>
     })
     .join('\n\n')
 
-const INSTRUCTIONS = `You keep notes for an AI assistant that is building a role-playing game with a user. The transcript of their work so far is about to be deleted, and the assistant will carry on with only your notes. The project itself is saved separately and can be read again, so do not copy its data.
+export interface CompactionPrompts {
+  /** Tells the model what to keep when it writes the notes that replace the conversation. */
+  readonly instructions: string
+  /** Opens the new conversation, before the notes: what happened, and where to look for the rest. */
+  readonly opening: string
+}
+
+/** For any kind of work. An application that knows what its users do should pass its own. */
+export const DEFAULT_COMPACTION_PROMPTS: CompactionPrompts = {
+  instructions: `You keep notes for an AI assistant that is working with a user. The transcript of their work so far is about to be deleted, and the assistant will carry on with only your notes.
 
 Write the notes under these headings:
-- What the user wants: their goals, tastes, decisions and corrections, in their own words where it matters.
-- The game's design: story, characters, places, quests, art style and colours, music style.
-- Done: what exists, with the ids, names, file paths, and switch and variable numbers needed to go on.
+- What the user wants: their goals, decisions and corrections, in their own words where it matters.
+- Done: what exists, with the names and identifiers needed to go on.
 - Left to do: the plan and its remaining steps, and what was in progress when the transcript ends.
 - Learned: problems met and how they were solved, so they are not repeated.
 
-Be complete and specific. Write only the notes.`
+Be complete and specific. Write only the notes.`,
+  opening: 'Our conversation grew too long, so its older part was replaced by these notes.',
+}
 
 export interface CompactionResult {
   /** What the new conversation starts with. */
@@ -76,6 +86,7 @@ export interface CompactionRequest {
   /** A message the user has just sent, which goes into the new conversation as it is. */
   readonly pending?: UserMessage
   readonly contextWindow?: number | undefined
+  readonly prompts?: CompactionPrompts | undefined
   readonly signal: AbortSignal
 }
 
@@ -90,6 +101,7 @@ export const compactConversation = async ({
   messages,
   pending,
   contextWindow = DEFAULT_CONTEXT_WINDOW,
+  prompts = DEFAULT_COMPACTION_PROMPTS,
   signal,
 }: CompactionRequest): Promise<CompactionResult> => {
   const transcript = renderTranscript(messages)
@@ -100,7 +112,7 @@ export const compactConversation = async ({
       ? transcript
       : `[The beginning is left out]\n${transcript.slice(transcript.length - room)}`
   const reply = await provider.send({
-    system: INSTRUCTIONS,
+    system: prompts.instructions,
     messages: [
       {
         role: 'user',
@@ -120,7 +132,7 @@ export const compactConversation = async ({
       content: [
         textPart(
           [
-            'Our conversation grew too long, so its older part was replaced by these notes. The project has everything that was made; read it again when you need details.',
+            prompts.opening,
             `<notes>\n${summary}\n</notes>`,
             ...(request
               ? [

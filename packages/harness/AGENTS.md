@@ -20,7 +20,7 @@ src/index.ts                 the public API
 src/messages.ts              provider-neutral messages, token estimate
 src/tool.ts                  defineTool: Zod schema → JSON Schema and validation; ToolError; tool kinds
 src/agent.ts                 createAgent: the loop, events, approvals, steps, stop and resume
-src/compaction.ts            shortening old tool output, then summarising old turns
+src/compaction.ts            replacing a long conversation with notes the model writes (the caller may supply the prompts)
 src/settings.ts              ProviderSettingsSchema and the provider presets
 src/sse.ts                   server-sent events → messages
 src/providers/index.ts       createProvider

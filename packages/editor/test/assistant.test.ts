@@ -62,6 +62,22 @@ const drawing = {
 }
 
 describe('the assistant', () => {
+  it('replaces a chat that grew too long with notes about the game', async () => {
+    const { assistant, model } = setup([
+      { text: 'Hello.' },
+      { status: 400, message: 'This exceeds the maximum context length' },
+      { text: 'NOTES: a lighthouse game' },
+      { text: 'Going on.' },
+    ])
+    await assistant.send('Hi')
+    await assistant.send('Go on')
+    const [, , notes, next] = model.requests().map(({ messages }) => JSON.stringify(messages))
+    expect(notes).toContain("The game's design")
+    expect(next).toContain('The project has everything that was made')
+    expect(next).toContain('NOTES: a lighthouse game')
+    expect(assistant.getState().items.at(-1)).toMatchObject({ text: 'Going on.' })
+  })
+
   it('works on the open project and shows what it did', async () => {
     const { assistant, name, model } = setup([rename('Lighthouse'), { text: 'Renamed it.' }])
     await assistant.send('Call it Lighthouse')

@@ -28,18 +28,18 @@ const test = base.extend<object, { demoGame: DownloadedZip }>({
         ...(userAgent ? { userAgent } : {}),
         ...(serviceWorkers ? { serviceWorkers } : {}),
       })
+      let zip: DownloadedZip
       try {
         const studio = createStudio(await context.newPage())
         await studio.open()
         await buildDemoGame(studio)
         await addTransferNotices(studio)
-        const zip = await downloadZip(studio.page, () =>
-          studio.chooseMenuItem('File', /Export game/),
-        )
-        await use(zip)
+        zip = await downloadZip(studio.page, () => studio.chooseMenuItem('File', /Export game/))
       } finally {
+        // Before the tests run: an open editor keeps drawing and slows every game they start.
         await context.close()
       }
+      await use(zip)
     },
     { scope: 'worker', timeout: 120_000 },
   ],

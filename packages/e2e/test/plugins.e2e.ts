@@ -57,6 +57,20 @@ const importWithPlugins = async (
 const exportGame = (studio: Studio) =>
   downloadZip(studio.page, () => studio.chooseMenuItem('File', /Export game/))
 
+/**
+ * Opens the game in a new tab and closes the editor first. Headless Chromium keeps drawing a page
+ * behind the current one, and on a two-core runner without a GPU that starved the game's WebGL
+ * startup until the wait for its canvas ran out.
+ */
+const play = async (studio: Studio, url: string): Promise<Page> => {
+  const context = studio.page.context()
+  await studio.page.close()
+  const game = await context.newPage()
+  await game.goto(url)
+  await expect(game.locator('canvas')).toBeVisible()
+  return game
+}
+
 test.describe('plugins in exported games', () => {
   test('ships the shared and engine heads, and strips the editor head', async ({ studio }) => {
     await importWithPlugins(studio, ['acme.badge'], PLUGIN_FILES)
@@ -75,17 +89,12 @@ test.describe('plugins in exported games', () => {
     await expect(studio.status).toContainText('left out 1 authoring file(s)')
   })
 
-  test('the player runs the plugin and never requests its editor head', async ({
-    studio,
-    context,
-  }) => {
+  test('the player runs the plugin and never requests its editor head', async ({ studio }) => {
     await importWithPlugins(studio, ['acme.badge'], PLUGIN_FILES)
     const zip = await exportGame(studio)
     const served = await serveFiles(zip.entries)
     try {
-      const game = await context.newPage()
-      await game.goto(served.url)
-      await expect(game.locator('canvas')).toBeVisible()
+      const game = await play(studio, served.url)
       await expect(game.locator('body')).toHaveAttribute(
         'data-plugin',
         'acme.badge: hello from shared',
@@ -105,14 +114,12 @@ test.describe('plugins in exported games', () => {
     }
   })
 
-  test('a game without plugins loads none', async ({ studio, context }) => {
+  test('a game without plugins loads none', async ({ studio }) => {
     const zip = await exportGame(studio)
     expect(Object.keys(zip.entries).some((path) => path.startsWith('plugins/'))).toBe(false)
     const served = await serveFiles(zip.entries)
     try {
-      const game = await context.newPage()
-      await game.goto(served.url)
-      await expect(game.locator('canvas')).toBeVisible()
+      const game = await play(studio, served.url)
       await expect(game.locator('body')).not.toHaveAttribute('data-plugin', /.*/)
     } finally {
       await served.close()

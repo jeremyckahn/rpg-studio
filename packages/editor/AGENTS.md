@@ -29,7 +29,8 @@ src/store/                    index.ts (createEditorStore, injectReducer), proje
                               history.ts (undo/redo middleware), selectors.ts, floodFill.ts,
                               slices/{project,history,editorUi,assets}.ts
 src/project/                  assetStore, fileSystem, persistence, session, textures
-src/plugins/                  editorHost (capabilities), panelRegistry, corePlugins (first-party plugins)
+src/plugins/                  editorHost (capabilities), panelRegistry, corePlugins (first-party plugins),
+                              pluginTrust (which plugin code the user agreed to run)
 src/components/               MasterLayout, MenuBar, AssetBrowser, MapEditorWorkspace, MapToolPanel, PropertiesPanel,
                               MapCanvas, services.tsx (context + typed hooks), useLayoutMode, useAssetUrl,
                               database/{DatabaseEditor, schemaColumns, records},

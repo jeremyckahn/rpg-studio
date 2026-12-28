@@ -70,6 +70,15 @@ If something would also stop you from [exporting](playing-and-exporting.md#when-
 
 If the project becomes unplayable while you are playing, the game you have keeps running and a red notice names the problem; the next good edit reloads it. If the game itself hits an error it pauses and offers **Restart**.
 
+## When it asks about plugins
+
+If the project has [plugins](plugins.md) you have not run before, the Play tab lists them and asks **Run this project's plugins?** before it starts the game. A plugin is a program, and here it can reach anything the page can, including the project's folder and the AI assistant's key. Click **Trust and run** only if you trust whoever made them.
+
+- Nothing from the plugins runs until you agree. To play without them, take them out of the `plugins` list in `project.json`.
+- Your answer is remembered in this browser for exactly that code. If a plugin's files change, you are asked again.
+- Code the [AI assistant](ai-assistant.md) wrote and you allowed in the chat is not asked about twice.
+- An exported game does not ask; it runs on its own page, away from the editor.
+
 ## How it differs from an exported game
 
 It is the same engine, started by the same code, but it runs inside the editor rather than as a separate page:

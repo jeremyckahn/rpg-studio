@@ -94,6 +94,10 @@ export const pluginTools = (host: ToolHost): readonly Tool[] => {
         Object.entries(files).forEach(([file, text]) => {
           assets.write(`plugins/${manifest.id}/${file}`, text)
         })
+        // The user has just read and approved exactly this code. Before it is enabled, so that an
+        // open Play tab does not ask about it.
+        const { pluginTrust } = host
+        if (pluginTrust) pluginTrust.trust(await pluginTrust.inspect([manifest.id]))
         if (!plugins.includes(manifest.id)) enable([...plugins, manifest.id])
         return `Stored and enabled ${manifest.id}. It runs in the Play tab and in exported games.`
       },

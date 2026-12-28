@@ -19,6 +19,7 @@ plugins/acme.quest-log/
 - Plugins are plain **JavaScript modules**. Write them in TypeScript if you like, then compile each entry to one self-contained file.
 - A plugin lists in its manifest exactly which **capabilities** it needs (for example `ui`, `store`, `files:read`, `files:write`), and can only use those. It cannot reach anything it did not declare.
 - A project turns a plugin on by listing its id in `meta.plugins` in `project.json`.
+- **You decide what runs.** The Play tab [asks before it runs](playtesting.md#when-it-asks-about-plugins) a plugin for the first time. The capabilities keep honest plugins tidy; they do not stop a hostile one.
 - **Two heads, one plugin.** The exported game only ever loads the `shared` and `engine` parts. Editor code never ships in a game.
 
 ## What works today

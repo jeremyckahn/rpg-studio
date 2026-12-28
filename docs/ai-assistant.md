@@ -100,8 +100,9 @@ remembered. They never enter the Redux store or the project. `meta.notes` (the d
 - **Text from the model is data.** `components/assistant/markdown.ts` parses it into nodes; no HTML is ever made from it, and links must be http(s).
 - **Text from the project is data too.** A shared project could contain instructions for the model. The tools cannot reach the network or files
   outside the project, and code needs the user's approval every time, which bounds what such text could achieve.
-- A plugin that runs in the Play tab shares the page and could read a stored key. The capability sandbox is not a security boundary; the
-  user guide tells people to open only projects they trust.
+- **Plugins share the page** in the Play tab and could read a stored key; the capability sandbox is not a security boundary. So the Play tab
+  runs only code the user has agreed to ([ADR-030](decisions.md#adr-030-plugin-code-runs-in-the-editor-only-after-the-user-agrees)). Approving
+  `write_plugin` counts as agreeing to that code, and no tool can agree on the user's behalf.
 
 ## 7. Testing
 

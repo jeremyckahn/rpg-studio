@@ -33,7 +33,7 @@ export const playTools = (host: ToolHost): readonly Tool[] => [
   defineTool({
     name: 'play_state',
     description:
-      'What the game in the user’s Play tab is doing right now: whether it runs, errors, the map, switches, variables, message.',
+      'What the game in the user’s Play tab is doing right now: whether it runs, errors, the map, switches, variables, message. Status `untrusted` means it waits for the user to allow the project’s plugins, which only they can do.',
     kind: 'read',
     parameters: z.strictObject({}),
     execute: () => toText(describePreview(host.preview?.current() ?? null)),

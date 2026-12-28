@@ -120,6 +120,10 @@ Rules enforced by the hosts, not by convention:
 
 ## 4. Loading
 
+In the editor's Play tab a project's plugin runs only after the user agrees to its exact files (`editor/src/plugins/pluginTrust.ts`,
+[ADR-030](decisions.md#adr-030-plugin-code-runs-in-the-editor-only-after-the-user-agrees)). Expect to be asked after every change while
+you develop one. Exported games do not ask.
+
 `loadPluginPackage(files, target, { importModule? })` takes the plugin folder as
 `Record<path, text>` including `manifest.json`, validates the manifest, then reads **only**
 `entries.shared` and `entries[target]`. The other head's file is never read or imported;

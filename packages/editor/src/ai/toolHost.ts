@@ -3,6 +3,7 @@ import { type ContentPart, ToolError, type ToolSuccess, textPart } from '@rpgstu
 
 import { type AssetStore } from '../project/assetStore.ts'
 import { type ProjectSession } from '../project/session.ts'
+import { type PluginTrust } from '../plugins/pluginTrust.ts'
 import { type PreviewHub } from '../preview/previewHub.ts'
 import { applyActions } from '../scripting/applyActions.ts'
 import { type EditorStoreHandle } from '../store/index.ts'
@@ -27,6 +28,8 @@ export interface ToolHostOptions {
   readonly assets: AssetStore
   readonly session: ProjectSession
   readonly preview?: PreviewHub
+  /** Told about plugin code the user approved in the chat, so the Play tab does not ask again. */
+  readonly pluginTrust?: PluginTrust
   /** Changes in one group are one undo step; the chat gives each request a group. */
   readonly historyGroup: () => string
   readonly seesImages: () => boolean

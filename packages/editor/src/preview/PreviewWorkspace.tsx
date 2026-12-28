@@ -4,6 +4,7 @@ import Replay from '@mui/icons-material/Replay'
 import {
   Alert,
   Box,
+  Button,
   ButtonBase,
   Chip,
   FormControlLabel,
@@ -39,6 +40,7 @@ const REASON_TEXT: Readonly<Record<PauseReason, { title: string; hint: string }>
 const describeRun = (state: PreviewState): string => {
   if (state.phase === 'starting') return 'Starting…'
   if (state.phase === 'failed') return 'Cannot start'
+  if (state.phase === 'untrusted') return 'Waiting for your permission'
   if (state.crashed) return 'Stopped by an error'
   if (state.running) return 'Running'
   const reason = state.reasons[0]
@@ -62,14 +64,14 @@ export const createPreviewPanel = (
   function PreviewWorkspace() {
     const store = useStore<RootState>()
     const dispatch = useAppDispatch()
-    const { preview } = useServices()
+    const { preview, pluginTrust } = useServices()
     const { compact } = useLayoutMode()
     const project = useAppSelector((state) => state.project.data)
     const keepPlace = useAppSelector((state) => state.editorUi.previewKeepPlace)
 
     // Creating these starts nothing: the effect below attaches them, and detaches on the way out.
     const [{ host, controller }] = useState(() => {
-      const created = createPreviewHost({ store, read: files.read })
+      const created = createPreviewHost({ store, read: files.read, trust: pluginTrust })
       const { editorUi } = store.getState()
       return {
         host: created,
@@ -256,6 +258,54 @@ export const createPreviewPanel = (
               ))}
               <Typography variant="body2" sx={{ mt: 1 }}>
                 Fix this and the game starts by itself.
+              </Typography>
+            </Alert>
+          ) : null}
+
+          {state.phase === 'untrusted' ? (
+            <Alert
+              severity="warning"
+              sx={{
+                position: 'absolute',
+                left: 16,
+                right: 16,
+                top: 16,
+                maxHeight: 'calc(100% - 32px)',
+                overflow: 'auto',
+              }}
+              role="alert"
+            >
+              <Typography variant="subtitle2">Run this project’s plugins?</Typography>
+              <Typography variant="body2">
+                Plugins are programs. Here they can reach anything this page can, including the
+                project’s folder and the AI assistant’s API key. Run them only if you trust whoever
+                made them.
+              </Typography>
+              <Box component="ul" sx={{ my: 1, pl: 2.5 }}>
+                {state.untrusted.map(({ id, name }) => (
+                  <Typography
+                    key={id}
+                    component="li"
+                    variant="body2"
+                    sx={{ wordBreak: 'break-word' }}
+                  >
+                    {name} ({id})
+                  </Typography>
+                ))}
+              </Box>
+              <Button
+                size="small"
+                variant="contained"
+                color="warning"
+                onClick={() => {
+                  controller.allowPlugins()
+                  focusGame()
+                }}
+              >
+                Trust and run
+              </Button>
+              <Typography variant="body2" sx={{ mt: 1 }}>
+                You are asked again only if their files change.
               </Typography>
             </Alert>
           ) : null}

@@ -44,14 +44,7 @@ export const describePreview = (controller: PreviewController | null): JsonValue
   // An agent asks because it just acted; the timer-driven readout could be a quarter second old.
   controller.refresh()
   const state = controller.getState()
-  const status =
-    state.phase === 'failed'
-      ? 'failed'
-      : state.phase === 'starting'
-        ? 'starting'
-        : state.running
-          ? 'running'
-          : 'paused'
+  const status = state.phase === 'ready' ? (state.running ? 'running' : 'paused') : state.phase
   return JSON.parse(
     JSON.stringify({
       open: true,
@@ -64,6 +57,8 @@ export const describePreview = (controller: PreviewController | null): JsonValue
       start: state.start,
       notice: state.notice,
       problems: state.problems,
+      // `untrusted` waits for the user, who alone may answer it.
+      untrustedPlugins: state.untrusted.map(({ id }) => id),
       game: state.info,
     }),
   ) as JsonValue

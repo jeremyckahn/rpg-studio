@@ -50,7 +50,7 @@ const DebugBody = ({ controller }: { controller: PreviewController }) => {
   if (!info) {
     return (
       <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
-        {state.phase === 'failed' ? 'The game is not running.' : 'Starting…'}
+        {state.phase === 'starting' ? 'Starting…' : 'The game is not running.'}
       </Typography>
     )
   }

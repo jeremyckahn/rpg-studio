@@ -8,6 +8,7 @@ import { vi } from 'vitest'
 import { type AssistantOptions, createAssistant } from '../src/ai/assistant.ts'
 import { type EditorServices, ServicesProvider } from '../src/components/services.tsx'
 import { type PanelDefinition, createPanelRegistry } from '../src/plugins/panelRegistry.ts'
+import { createPluginTrust } from '../src/plugins/pluginTrust.ts'
 import { createPreviewHub } from '../src/preview/previewHub.ts'
 import { createAssetStore } from '../src/project/assetStore.ts'
 import { createProjectSession } from '../src/project/session.ts'
@@ -29,12 +30,14 @@ export const createHarness = (
   const assets = createAssetStore()
   const registry = createPanelRegistry()
   const preview = createPreviewHub()
+  const pluginTrust = createPluginTrust(assets)
   panels.forEach((panel) => registry.register(panel))
   const session = createProjectSession({ handle, assets, download: vi.fn(), baseUrl: '/' })
   const assistant = createAssistant({
     handle,
     session,
     preview,
+    pluginTrust,
     fetcher: () => Promise.reject(new TypeError('no network in tests')),
     ...assistantOptions,
   })
@@ -49,6 +52,7 @@ export const createHarness = (
     assistant,
     updater,
     preview,
+    pluginTrust,
   }
   return { handle, assets, session, services, registry, updater, assistant }
 }

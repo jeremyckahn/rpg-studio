@@ -96,7 +96,7 @@ AI models make mistakes. Play your game before you share it, and save often: the
 - **What is sent:** your messages and pictures, and the parts of the project the assistant reads to do its work. They go **straight from your browser to the endpoint you chose**. RPG Studio has no server in between and sees nothing.
 - Nothing is sent until you connect a model and write a message.
 - **Your key** is kept in this browser and sent only to that endpoint. It is never put in the project, a saved folder, a zip or an exported game.
-- A key in a browser can be read by other code on the same page. The Play tab runs a project's plugins there, so **do not open projects from people you do not trust** while a key is stored. Use a key that has a spending limit and that you can revoke.
+- A key in a browser can be read by other code on the same page. The Play tab runs a project's plugins there, so it [asks you first](playtesting.md#when-it-asks-about-plugins). **Do not allow plugins from people you do not trust.** Use a key that has a spending limit and that you can revoke.
 - **The chat is not saved.** It is gone when you reload the page or click **New chat**. What it made is in your project.
 
 ## Models on your computer

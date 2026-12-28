@@ -176,8 +176,8 @@ through `createRng(seed)`. Time enters only as ticks.
 
 **Security posture.** Untrusted inputs are AI models, third-party plugins and imported
 archives. Mitigations: strict schemas, capability-sandboxed
-plugin contexts, path allow-lists, archive traversal/size checks, user approval for
-AI-written code, and a sandboxed same-origin Pixel Pal iframe that only accepts messages
+plugin contexts, path allow-lists, archive traversal/size checks, user approval before
+plugin code runs in the editor (AI-written or from a project), and a sandboxed same-origin Pixel Pal iframe that only accepts messages
 from its own window.
 
 ## 9. Repository layout in full

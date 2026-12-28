@@ -209,6 +209,9 @@ in the editor's own page, through the same `createPlayerSession` an exported gam
 
 Behaviours worth knowing before changing it:
 
+- **Plugins need the user's permission.** `previewHost.loadPlugins` rejects with `UntrustedPluginsError` for code that `pluginTrust`
+  does not know, and the controller goes to phase `untrusted`: it ends any running game and waits for `allowPlugins()`. What runs is
+  the inspected copy of the files, so they cannot change between the question and the answer.
 - **Opening the tab focuses the game, and focus is what runs it.** The stage is the session's `root` _and_ its key target
   (`tabIndex=0`), so keys reach the game only while it has focus and the editor's shortcuts are untouched. Focus moving to the
   toolbar does not pause; moving anywhere else does. The session owns the stage's children, so React renders it with none.

@@ -5,6 +5,7 @@ import { type Project, createEventBus, createStarterProject } from '@rpgstudio/c
 import { type PlayerSession, type PlayerSessionOptions } from '@rpgstudio/engine/player'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { type PluginCode, UntrustedPluginsError } from '../src/plugins/pluginTrust'
 import { type PreviewHost, createPreviewController } from '../src/preview/previewController'
 import { describePreview } from '../src/preview/previewHub'
 
@@ -64,6 +65,10 @@ const setup = (overrides: { problems?: readonly string[] } = {}) => {
   let current: Project = project
   const sessions: FakeSession[] = []
   let problems: readonly string[] = overrides.problems ?? []
+  let untrusted: readonly PluginCode[] = []
+  const trustPlugins = vi.fn(() => {
+    untrusted = []
+  })
   const host: PreviewHost = {
     getProject: () => current,
     version: () => String(version),
@@ -74,7 +79,11 @@ const setup = (overrides: { problems?: readonly string[] } = {}) => {
       }
     },
     findProblems: () => problems,
-    loadPlugins: () => Promise.resolve([]),
+    loadPlugins: () =>
+      untrusted.length > 0
+        ? Promise.reject(new UntrustedPluginsError(untrusted))
+        : Promise.resolve([]),
+    trustPlugins,
     listFiles: () => [],
     textures: {
       load: () => Promise.reject(new Error('unused')),
@@ -110,6 +119,10 @@ const setup = (overrides: { problems?: readonly string[] } = {}) => {
     setProblems: (next: readonly string[]) => {
       problems = next
     },
+    setUntrusted: (next: readonly PluginCode[]) => {
+      untrusted = next
+    },
+    trustPlugins,
     setProject: (next: Project) => {
       current = next
     },
@@ -192,10 +205,14 @@ describe('preview controller', () => {
 
     it('stops a game that finished starting after the panel was already closed', async () => {
       const rig = setup()
+      const late = fakeSession(true)
+      rig.createSession.mockImplementationOnce(() => {
+        rig.controller.detach()
+        return Promise.resolve(late as unknown as PlayerSession)
+      })
       rig.controller.attach(rig.stage)
-      rig.controller.detach()
       await flush()
-      expect(rig.session().stop).toHaveBeenCalledOnce()
+      expect(late.stop).toHaveBeenCalledOnce()
       expect(rig.controller.getState().phase).toBe('starting')
     })
   })
@@ -570,6 +587,75 @@ describe('preview controller', () => {
       game.state.gold = 42
       const report = describePreview(rig.controller) as { game: { gold: number } }
       expect(report.game.gold).toBe(42)
+    })
+  })
+
+  describe('plugins the user has not agreed to run', () => {
+    const plugin: PluginCode = { id: 'acme.badge', name: 'Badge', files: {}, fingerprint: 'f' }
+
+    it('starts no game until they are allowed', async () => {
+      const rig = setup()
+      rig.setUntrusted([plugin])
+      rig.controller.attach(rig.stage)
+      await flush()
+      expect(rig.createSession).not.toHaveBeenCalled()
+      expect(rig.controller.getState()).toMatchObject({ phase: 'untrusted', untrusted: [plugin] })
+      expect(describePreview(rig.controller)).toMatchObject({
+        status: 'untrusted',
+        untrustedPlugins: ['acme.badge'],
+      })
+      rig.controller.allowPlugins()
+      await flush()
+      expect(rig.trustPlugins).toHaveBeenCalledWith([plugin])
+      expect(rig.createSession).toHaveBeenCalledOnce()
+      expect(rig.controller.getState()).toMatchObject({ phase: 'ready', untrusted: [] })
+    })
+
+    it('ends the running game when they arrive with an edit or another project', async () => {
+      const rig = await started()
+      await play(rig)
+      const session = rig.session()
+      rig.setUntrusted([plugin])
+      rig.edit()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(session.stop).toHaveBeenCalledOnce()
+      expect(session.reload).not.toHaveBeenCalled()
+      expect(rig.controller.getState()).toMatchObject({
+        phase: 'untrusted',
+        running: false,
+        info: null,
+      })
+    })
+
+    it('asks on Restart too', async () => {
+      const rig = await started()
+      rig.setUntrusted([plugin])
+      await rig.controller.restart()
+      expect(rig.controller.getState().phase).toBe('untrusted')
+    })
+
+    it('starts by itself when an edit takes them out again', async () => {
+      const rig = setup()
+      rig.setUntrusted([plugin])
+      rig.controller.attach(rig.stage)
+      await flush()
+      rig.setUntrusted([])
+      rig.edit()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(rig.controller.getState().phase).toBe('ready')
+      expect(rig.trustPlugins).not.toHaveBeenCalled()
+    })
+
+    it('starts one game when an edit and the click come together', async () => {
+      const rig = setup()
+      rig.setUntrusted([plugin])
+      rig.controller.attach(rig.stage)
+      await flush()
+      rig.edit()
+      vi.advanceTimersByTime(300)
+      rig.controller.allowPlugins()
+      await flush()
+      expect(rig.sessions.filter(({ stop }) => stop.mock.calls.length === 0)).toHaveLength(1)
     })
   })
 

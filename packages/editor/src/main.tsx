@@ -7,6 +7,7 @@ import { editorUiSlice } from './store/slices/editorUi.ts'
 import { createPanelRegistry } from './plugins/panelRegistry.ts'
 import { registerCorePlugins } from './plugins/corePlugins.ts'
 import { createEditorPluginHost } from './plugins/editorHost.ts'
+import { createPluginTrust } from './plugins/pluginTrust.ts'
 import { createPreviewHub } from './preview/previewHub.ts'
 import { createAssetStore } from './project/assetStore.ts'
 import { createProjectSession } from './project/session.ts'
@@ -26,7 +27,8 @@ const boot = async (): Promise<void> => {
   session.newProject()
 
   const preview = createPreviewHub()
-  const assistant = createAssistant({ handle, session, preview })
+  const pluginTrust = createPluginTrust(assets)
+  const assistant = createAssistant({ handle, session, preview, pluginTrust })
   installRPGStudioGlobal(window, createRPGStudioApi({ handle, assets, preview }))
 
   const host = createEditorPluginHost({
@@ -57,7 +59,7 @@ const boot = async (): Promise<void> => {
     <StrictMode>
       <App
         store={handle.store}
-        services={{ session, panels, textures, assistant, updater, preview }}
+        services={{ session, panels, textures, assistant, updater, preview, pluginTrust }}
       />
     </StrictMode>,
   )

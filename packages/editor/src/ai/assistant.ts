@@ -18,6 +18,7 @@ import {
 import { type Unsubscribe, bytesToBase64 } from '@rpgstudio/core'
 
 import { type ImageDecoder } from '../pixelPal/bridge.ts'
+import { type PluginTrust } from '../plugins/pluginTrust.ts'
 import { type PreviewHub } from '../preview/previewHub.ts'
 import { type ProjectSession } from '../project/session.ts'
 import { type EditorStoreHandle } from '../store/index.ts'
@@ -128,6 +129,7 @@ export interface AssistantOptions {
   readonly handle: EditorStoreHandle
   readonly session: ProjectSession
   readonly preview?: PreviewHub
+  readonly pluginTrust?: PluginTrust
   readonly storage?: AiSettingsStorage
   readonly fetcher?: FetchLike
   readonly decodeImage?: ImageDecoder
@@ -160,6 +162,7 @@ export const createAssistant = ({
   handle,
   session,
   preview,
+  pluginTrust,
   storage = createAiSettingsStorage(),
   fetcher,
   decodeImage,
@@ -229,6 +232,7 @@ export const createAssistant = ({
     assets,
     session,
     ...(preview ? { preview } : {}),
+    ...(pluginTrust ? { pluginTrust } : {}),
     ...(decodeImage ? { decodeImage } : {}),
     historyGroup: () => `assistant-${turn}`,
     seesImages,

@@ -4,6 +4,7 @@ import { type TypedUseSelectorHook, useDispatch, useSelector, useStore } from 'r
 
 import { type Assistant } from '../ai/assistant.ts'
 import { type PanelRegistry } from '../plugins/panelRegistry.ts'
+import { type PluginTrust } from '../plugins/pluginTrust.ts'
 // A whole-statement type import is erased entirely; `{ type X }` would keep an import of the
 // module, and its `virtual:pwa-register` import only resolves in the real app build.
 import type { AppUpdater } from '../pwa/register.ts'
@@ -20,6 +21,8 @@ export interface EditorServices {
   readonly updater: AppUpdater
   /** The open Play tab, if any, for the Debug panel and `GET_PREVIEW_STATE`. */
   readonly preview: PreviewHub
+  /** Which plugin code the user has agreed to run in this page. */
+  readonly pluginTrust: PluginTrust
 }
 
 const ServicesContext = createContext<EditorServices | null>(null)

@@ -59,7 +59,7 @@ test/project-files.e2e.ts     folders (save, open), replacing a project, leaving
 test/import-export.e2e.ts     project zip download and import, game export
 test/exported-game.e2e.ts     playing an exported game on desktop and on a phone
 test/preview.e2e.ts           the Play tab: playing, pausing and its automatic pauses, live reload, phone layout
-test/plugins.e2e.ts           plugins in exported games
+test/plugins.e2e.ts           plugins in exported games, and the question before the Play tab runs them
 test/ai-assistant.e2e.ts      the AI assistant with a scripted model: building a game, undo, approvals, errors, a phone
 test/mobile.e2e.ts            the compact layout and touch gestures
 test/pwa.e2e.ts               manifest, service worker, offline

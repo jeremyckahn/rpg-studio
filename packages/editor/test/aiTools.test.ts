@@ -16,6 +16,7 @@ import { checkProject } from '../src/ai/projectCheck'
 import { type Attachment, type PlanStep } from '../src/ai/toolHost'
 import { createEditorTools } from '../src/ai/tools'
 import { RECORD_FIELDS } from '../src/ai/tools/database'
+import { createPluginTrust } from '../src/plugins/pluginTrust'
 import { createPreviewHub } from '../src/preview/previewHub'
 import { createAssetStore } from '../src/project/assetStore'
 import { createProjectSession } from '../src/project/session'
@@ -32,12 +33,14 @@ const setup = ({
   const download = vi.fn()
   const session = createProjectSession({ handle, assets, download, baseUrl: '/' })
   assets.replaceAll({ 'img/tilesets/basic.png': createDefaultTilesetPng() })
+  const pluginTrust = createPluginTrust(assets, () => ({ getItem: () => null, setItem: vi.fn() }))
   const setPlan = vi.fn<(plan: readonly PlanStep[]) => void>()
   const tools = createEditorTools({
     handle,
     assets,
     session,
     preview: createPreviewHub(),
+    pluginTrust,
     historyGroup: () => 'turn-1',
     seesImages: () => images,
     attachments: () => attachments,
@@ -76,7 +79,7 @@ const setup = ({
     if (!found) throw new Error(`No map ${id}`)
     return found
   }
-  return { handle, assets, tools, call, done, refused, data, map, setPlan, session }
+  return { pluginTrust, handle, assets, tools, call, done, refused, data, map, setPlan, session }
 }
 
 describe('the tool list', () => {
@@ -535,6 +538,18 @@ describe('plugin tools', () => {
     await done('remove_plugin', { id: 'sample.gold' })
     expect(data().meta.plugins).toEqual([])
     expect(assets.list().filter((path) => path.startsWith('plugins/'))).toEqual([])
+  })
+
+  it('counts the code the user approved as trusted, and no other', async () => {
+    const { done, assets, pluginTrust } = setup()
+    const trusted = async (id: string) => {
+      const [found] = await pluginTrust.inspect([id])
+      return found !== undefined && pluginTrust.isTrusted(found)
+    }
+    assets.write('plugins/other.one/engine.js', code)
+    await done('write_plugin', { ...plugin, code })
+    expect(await trusted('sample.gold')).toBe(true)
+    expect(await trusted('other.one')).toBe(false)
   })
 
   it('stores nothing that fails: syntax, a capability it lacks, a crash while running', async () => {

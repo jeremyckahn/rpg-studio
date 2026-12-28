@@ -33,7 +33,8 @@ Contents: [001 Monorepo and the `source` condition](#adr-001-monorepo-and-the-so
 [026 End-to-end tests](#adr-026-end-to-end-tests-with-playwright-against-the-production-build-required-for-every-non-trivial-feature) ·
 [027 Live preview](#adr-027-the-live-preview-runs-in-process-from-the-same-player-session-as-an-export) ·
 [028 AI harness](#adr-028-the-editor-is-the-ai-harness) ·
-[029 Streamed music](#adr-029-music-streams-through-audio-elements-not-pixisound)
+[029 Streamed music](#adr-029-music-streams-through-audio-elements-not-pixisound) ·
+[030 Plugin trust](#adr-030-plugin-code-runs-in-the-editor-only-after-the-user-agrees)
 
 ---
 
@@ -535,7 +536,7 @@ game would get that far. A key and a chat box is what people already know.
 
 - The endpoint must allow requests from web pages (CORS). Some providers do not; OpenRouter or a local proxy covers them.
 - A key in browser storage can be read by any code in the page, including plugins run by the Play tab. It is kept for the tab only unless the user
-  chooses otherwise, and the guide says to open only trusted projects.
+  chooses otherwise, and plugins run only with permission (ADR-030).
 - The chat is held in memory. Durable knowledge about the game belongs in the project's design notes, where the user can edit it.
 - Outside agents can no longer connect. `window.RPGStudio` remains for scripts in the page.
 - When a model declines a request on safety grounds the user is told; there is no automatic switch to another model.
@@ -557,3 +558,21 @@ background music.** The mocks could not show it; the first end-to-end test with 
 
 **Consequences.** We handle pause, resume and the first-gesture unlock for streams ourselves. `preservesPitch` is off so that a cue's `pitch`
 works as it does for effects.
+
+## ADR-030: Plugin code runs in the editor only after the user agrees
+
+**Decision.** The Play tab does not run a project's plugins until the user has agreed to their exact code. Agreement is stored in the browser as a
+hash of the plugin's id and files, so changed code asks again. Approving `write_plugin` in the chat counts as agreement.
+
+**Why.** Game plugins run in the editor's own page (ADR-027). Since ADR-028 that page can hold an API key, so opening a stranger's project and pressing
+Play was enough to lose it. The capability sandbox limits what a plugin is handed, not what JavaScript can reach.
+
+**Consequences.** Someone who agrees to hostile code is not protected. Plugin developers are asked after each change to their files. Exported games are
+unaffected: they run on their own page.
+
+**Rejected.**
+
+- _Only a warning in the guide._ Nobody reads it at the moment that matters.
+- _Asking when the project is opened._ Most projects are opened to be edited, which runs nothing; questions without a reason teach people to click them away.
+- _Trusting a project or a plugin id._ Either can come back with other code.
+- _A sandboxed frame for the preview._ It would be the real fix, but textures, sound, keys, live reload and the Debug panel all cross that line. Worth doing later.

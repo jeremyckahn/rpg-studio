@@ -42,6 +42,8 @@ export interface SpriteEditorState {
 }
 
 export interface SpriteEditor {
+  /** The project's files, as the plugin's declared capabilities give them. */
+  readonly files: SpriteFiles
   getState: () => SpriteEditorState
   subscribe: (listener: () => void) => Unsubscribe
   /** Reads a sprite from the project into Pixel Pal, dropping what is there. The outcome is in the state. */
@@ -123,6 +125,7 @@ export const createSpriteEditor = ({
   }
 
   return {
+    files,
     getState: () => state,
     subscribe: (listener) => {
       listeners = [...listeners, listener]

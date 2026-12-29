@@ -37,7 +37,7 @@ src/components/               MasterLayout, MenuBar, AssetBrowser, MapEditorWork
                               events/{EventEditorDialog, CommandList, SchemaFields, schemaForm, EventsSection, …},
                               assistant/{AssistantPanel, AiSettingsDialog, ChatItems, Composer, markdown}
 src/canvas/                   mapScene (Pixi), geometry (pure), tools (paint controller), events (pure), gestures (touch reducer)
-src/pixelPal/                 spriteEditor (Pixel Pal ↔ project files; no React), PixelPalPanel, textureInvalidation
+src/pixelPal/                 spriteEditor (Pixel Pal ↔ project files; no React), PixelPalPanel, SpriteChooser, newSprite + NewSpriteDialog, textureInvalidation
 src/export/                   packager (pure; findGameProblems is shared with the preview), zip, archive, engineFiles (+ download helper)
 src/preview/                  the Play tab: previewController (run state, live reload), previewControls / previewReload /
                               previewStart / previewAssets / previewInfo (pure), previewHost (editor wiring), previewHub,

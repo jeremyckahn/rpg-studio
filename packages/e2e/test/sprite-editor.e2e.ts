@@ -7,6 +7,8 @@ import { expect, test } from '../support/fixtures.ts'
 import { type Studio } from '../support/studio.ts'
 
 const browser = (page: Page) => page.getByRole('complementary', { name: 'Asset browser' })
+/** What the panel shows while no sprite is open. */
+const chooser = (page: Page) => page.getByRole('list', { name: 'Sprites in this project' })
 const pixelPal = (page: Page) => page.locator('.pixel-pal')
 /** Pixel Pal's canvas, once it shows a sprite of this size. */
 const drawing = (page: Page, width: number, height: number) =>
@@ -48,13 +50,91 @@ const uploadAndOpen = async (page: Page, menuItem: string, name: string, buffer:
 }
 
 test.describe('sprite editor', () => {
-  test('waits for an image to be chosen', async ({ page }) => {
+  test('offers the sprites of the project until one is open', async ({ page }) => {
     await page.getByRole('tab', { name: 'Sprite Editor' }).click()
-    await expect(
-      page.getByText('Double-click a .png or .piskel in the asset browser to edit it'),
-    ).toBeVisible()
-    await expect(save(page)).toBeDisabled()
+    await expect(page.getByRole('heading', { name: 'Choose a sprite to edit' })).toBeVisible()
     await expect(pixelPal(page)).toHaveCount(0)
+    const tileset = chooser(page).getByRole('button', { name: 'basic.png' })
+    // The thumbnail really shows the picture.
+    await expect
+      .poll(() => tileset.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(128)
+    await tileset.click()
+    await expect(drawing(page, 128, 32)).toBeVisible()
+    await expect(chooser(page)).toHaveCount(0)
+  })
+
+  test('starts a new sprite, draws on it and saves it', async ({ studio, page }) => {
+    await page.getByRole('tab', { name: 'Sprite Editor' }).click()
+    await page.getByRole('button', { name: 'New sprite' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New sprite' })
+    // Three poses by four directions of the map's 16-pixel tiles.
+    await expect(dialog.getByLabel('Width (pixels)')).toHaveValue('48')
+    await expect(dialog.getByLabel('Height (pixels)')).toHaveValue('64')
+    await dialog.getByLabel('Name').fill('Town Hero')
+    await expect(dialog.getByText('img/characters/Town_Hero.png')).toBeVisible()
+    await page.keyboard.press('Enter')
+
+    await expect(dialog).toHaveCount(0)
+    await expect(drawing(page, 48, 64)).toBeVisible()
+    await expect(browser(page).getByRole('button', { name: 'Town_Hero.png' })).toBeVisible()
+    await expect(studio.projectTitle).toHaveText('My Game •')
+
+    await drawing(page, 48, 64).click()
+    await save(page).click()
+    await expect(saved(page)).toHaveText(
+      'Saved img/characters/Town_Hero.png (48×64) and img/characters/Town_Hero.piskel',
+    )
+    const image = decodePng(await assetBytes(studio, 'img/characters/Town_Hero.png'))
+    expect([image.width, image.height]).toEqual([48, 64])
+    const opaque = image.data.filter((value, index) => index % 4 === 3 && value > 0)
+    expect(opaque).toHaveLength(1)
+  })
+
+  test('refuses a new sprite that cannot be made, and Cancel adds nothing', async ({
+    studio,
+    page,
+  }) => {
+    const before = await studio.assets()
+    await page.getByRole('tab', { name: 'Sprite Editor' }).click()
+    await page.getByRole('button', { name: 'New sprite' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New sprite' })
+    const create = dialog.getByRole('button', { name: 'Create' })
+    await create.click()
+    await expect(dialog.getByText('Give the sprite a name')).toBeVisible()
+
+    await dialog.getByRole('combobox', { name: 'Kind' }).click()
+    await page.getByRole('option', { name: 'Tileset image' }).click()
+    await dialog.getByLabel('Name').fill('Basic')
+    await create.click()
+    await expect(dialog.getByText('img/tilesets/basic.png is already in the project')).toBeVisible()
+
+    await dialog.getByLabel('Name').fill('town')
+    await dialog.getByLabel('Width (pixels)').fill('1025')
+    await create.click()
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Width and height must be whole numbers from 1 to 1024',
+    )
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(await studio.assets()).toEqual(before)
+    await expect(studio.projectTitle).toHaveText('My Game')
+  })
+
+  test('asks about an unsaved drawing before showing a new sprite', async ({ page }) => {
+    await openTileset(page)
+    await drawing(page, 128, 32).click()
+    await page.getByRole('button', { name: 'New sprite' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New sprite' })
+    await dialog.getByLabel('Name').fill('hero')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    await expect(
+      page.getByText('Your drawing in img/tilesets/basic.png is not saved to the project yet'),
+    ).toBeVisible()
+    await expect(drawing(page, 128, 32)).toBeVisible()
+    await page.getByRole('button', { name: 'Discard it' }).click()
+    await expect(drawing(page, 48, 64)).toBeVisible()
   })
 
   test('is downloaded when it is first needed, not with the app', async ({ page }) => {
@@ -333,17 +413,16 @@ test.describe('sprite editor', () => {
           return [selector, font, color, backgroundColor, padding, boxSizing]
         }),
       )
-    await page.getByRole('tab', { name: 'Sprite Editor' }).click()
-    await expect(save(page)).toBeDisabled()
     const before = await look()
     await openTileset(page)
-    // The Save button is enabled now, but it is not the first button on the page.
-    await expect.poll(look).toEqual(before)
     // It takes the app's accent colour.
     await expect(pixelPal(page).getByRole('button', { name: 'Pen', exact: true })).toHaveCSS(
       'background-color',
       'rgb(100, 181, 246)',
     )
+    // Its styles stay on the page once loaded, so the same workspace as before shows what they touch.
+    await page.getByRole('tab', { name: 'Map' }).click()
+    await expect.poll(look).toEqual(before)
   })
 
   test('asks before another sprite replaces an unsaved drawing', async ({ studio, page }) => {
@@ -387,6 +466,19 @@ test.describe('sprite editor', () => {
 
 test.describe('sprite editor on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true })
+
+  test('makes a new sprite without opening the assets', async ({ studio, page }) => {
+    await page.getByRole('tab', { name: 'Sprite Editor' }).tap()
+    await expect(chooser(page).getByRole('button', { name: 'basic.png' })).toBeInViewport()
+    await page.getByRole('button', { name: 'New sprite' }).tap()
+    const dialog = page.getByRole('dialog', { name: 'New sprite' })
+    await dialog.getByLabel('Name').fill('hero')
+    await dialog.getByRole('button', { name: 'Create' }).tap()
+    await expect(drawing(page, 48, 64)).toBeVisible()
+    expect((await studio.assets()).map(({ path }) => path)).toContain('img/characters/hero.png')
+    // The button stays within reach of a thumb once a sprite is open.
+    await expect(page.getByRole('button', { name: 'New sprite' })).toBeInViewport({ ratio: 1 })
+  })
 
   test('draws with a finger and saves', async ({ studio, page }) => {
     await page.getByRole('button', { name: 'Assets' }).tap()

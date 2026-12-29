@@ -71,7 +71,7 @@ Opens this guide.
 
 - **Map**: paint tiles, set collision, manage maps and layers, place and edit [events](events.md). See [Building Maps](building-maps.md).
 - **Database**: edit actors, classes, items, skills and enemies in tables. See [Database](database.md).
-- **Sprite Editor**: draw and edit pixel art. See [Sprite Editor](sprite-editor.md).
+- **Sprite Editor**: choose one of the project's sprites or start a new one, and draw. See [Sprite Editor](sprite-editor.md).
 
 ## Messages and warnings
 

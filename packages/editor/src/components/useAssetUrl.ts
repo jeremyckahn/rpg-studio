@@ -11,7 +11,11 @@ const mimeFor = (path: string): string => {
  * A blob URL for an asset's current bytes, for use in an `<img>`. It is revoked
  * when the asset changes (`version`) or the component goes away.
  */
-export const useAssetUrl = (assets: AssetStore, path: string, version: number): string | null => {
+export const useAssetUrl = (
+  assets: Pick<AssetStore, 'readBytes'>,
+  path: string,
+  version: number,
+): string | null => {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     let created: string | null = null

@@ -5,15 +5,30 @@ The **Sprite Editor** tab is [Pixel Pal](https://github.com/jeremyckahn/pixel-pa
 ## Opening a sprite
 
 1. Add the image to your project (see [Assets](assets.md)), or use one already there such as the default tileset `img/tilesets/basic.png`.
-2. **Double-click** the `.png` or `.piskel` file in the Assets browser. The editor switches to the **Sprite Editor** tab and loads it.
+2. **Double-click** the `.png` or `.piskel` file in the Assets browser. The editor switches to the **Sprite Editor** tab and loads it. Or go to the **Sprite Editor** tab: until something is open, it shows every sprite in the project, and one click opens it.
 
-The toolbar above the editor shows which file is open. Until you open something it reads _"Double-click a .png or .piskel in the asset browser to edit it"_.
-
-There is no "new sprite" button yet. To draw something from scratch, add any small PNG (even a blank one from another program) of the size you need, then open and paint over it.
+The toolbar above the editor shows which file is open.
 
 Each frame can be at most 1024×1024 pixels. A larger image is refused with a message and is left unchanged.
 
 If the sprite you were drawing has changes you have not saved to the project, opening another one asks first: **Save it**, or **Discard it**. To go on drawing instead, double-click the first sprite again.
+
+## Starting a new sprite
+
+Click **New sprite** on the **Sprite Editor** tab (once a sprite is open, it is the **+** button in the toolbar) and fill in:
+
+- **Name**: the file's name, without an extension. Spaces and special characters become `_`; the file it will create is shown below.
+- **Kind**: decides the folder and suggests a size based on the current map's tile size.
+
+  | Kind            | Folder            | Suggested size                                                                  |
+  | --------------- | ----------------- | ------------------------------------------------------------------------------- |
+  | Character sheet | `img/characters/` | 3 × 4 tiles, for [walking](#character-sheets-draw-the-whole-sheet-as-one-frame) |
+  | Tileset image   | `img/tilesets/`   | 8 × 8 tiles                                                                     |
+  | Picture         | `img/pictures/`   | 128 × 128 pixels                                                                |
+
+- **Width** and **Height** in pixels, from 1 to 1024.
+
+**Create** adds an empty, transparent picture to the project and opens it. A name that is already used in that folder is refused, so a new sprite never replaces an old one. Like any added file, it cannot be removed with Undo.
 
 ## Drawing
 

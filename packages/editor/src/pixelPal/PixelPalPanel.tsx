@@ -1,11 +1,14 @@
+import AddIcon from '@mui/icons-material/Add'
 import SaveIcon from '@mui/icons-material/Save'
 import {
   Alert,
   Box,
   Button,
   CircularProgress,
+  IconButton,
   Stack,
   type Theme,
+  Tooltip,
   Typography,
   lighten,
 } from '@mui/material'
@@ -13,6 +16,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { useAppDispatch, useAppSelector } from '../components/services.tsx'
 import { editorUiSlice } from '../store/slices/editorUi.ts'
+import { NewSpriteDialog } from './NewSpriteDialog.tsx'
+import { SpriteChooser } from './SpriteChooser.tsx'
 import { type SpriteEditor, type SpriteRef, isSameSprite, spriteBase } from './spriteEditor.ts'
 
 /** Pixel Pal's colours and fonts, taken from the app's theme (see "Matching the app's look" in its README). */
@@ -55,6 +60,8 @@ export const createPixelPalPanel = (editor: SpriteEditor) =>
       null,
     )
 
+    const [creating, setCreating] = useState(false)
+
     const base = path === null ? null : spriteBase(path)
     // What another project left behind is not shown, and must not be saved into this one.
     const shown = held?.project === project ? held : null
@@ -94,8 +101,30 @@ export const createPixelPalPanel = (editor: SpriteEditor) =>
         },
       )
 
+    const startNew = (): void => {
+      setCreating(true)
+    }
+    const newSpriteDialog = creating ? (
+      <NewSpriteDialog
+        files={editor.files}
+        onClose={() => {
+          setCreating(false)
+        }}
+      />
+    ) : null
+
+    if (path === null) {
+      return (
+        <>
+          <SpriteChooser files={editor.files} onNew={startNew} />
+          {newSpriteDialog}
+        </>
+      )
+    }
+
     return (
       <Stack sx={{ height: '100%', minHeight: 0 }}>
+        {newSpriteDialog}
         <Stack
           direction="row"
           spacing={1}
@@ -112,10 +141,13 @@ export const createPixelPalPanel = (editor: SpriteEditor) =>
             Save to project
           </Button>
           <Typography variant="body2" color="text.secondary" noWrap>
-            {waiting
-              ? `${shown.base}.png`
-              : (path ?? 'Double-click a .png or .piskel in the asset browser to edit it')}
+            {waiting ? `${shown.base}.png` : path}
           </Typography>
+          <Tooltip title="New sprite">
+            <IconButton size="small" aria-label="New sprite" onClick={startNew}>
+              <AddIcon />
+            </IconButton>
+          </Tooltip>
         </Stack>
         {message ? (
           <Alert

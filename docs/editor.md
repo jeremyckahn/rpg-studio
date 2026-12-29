@@ -305,7 +305,11 @@ The `pixel-pal` npm package exports a React component, `PixelPal`, and `pixelPal
 connects them to the project's files (no React), `PixelPalPanel.tsx` is the workspace panel, and `textureInvalidation.ts` refreshes the map.
 The package and its styles are loaded with a dynamic `import()` when a sprite is first opened.
 
-Flow: the asset browser dispatches `assetOpened(path)` (png/piskel) → the panel calls `editor.open`, which passes Pixel Pal the
+While `openAssetPath` is null the panel shows `SpriteChooser.tsx`, the project's sprites. `NewSpriteDialog.tsx` checks its input with
+`checkNewSprite` (`newSprite.ts`), writes a transparent PNG through the plugin's `ctx.writeFiles` and opens it like any other file. The
+assistant's equivalent is `draw_image`.
+
+Flow: the asset browser (or the chooser) dispatches `assetOpened(path)` (png/piskel) → the panel calls `editor.open`, which passes Pixel Pal the
 existing `<base>.piskel` if present (layers/frames intact) or else the PNG's bytes. Saving (toolbar button, or Ctrl+S inside
 Pixel Pal) always arrives at the component's `onSave` with `{ piskel, png, width, height, frames }`; `editor.store` writes `<base>.png` and
 `<base>.piskel` through `ctx.writeFiles`, the AssetStore emits `changed`, `connectTextureInvalidation` resets the texture cache, and

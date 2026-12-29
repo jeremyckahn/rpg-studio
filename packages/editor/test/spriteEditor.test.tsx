@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { decodePng } from '@rpgstudio/core'
+import { describe, expect, it, vi } from 'vitest'
 
 import { readPixelPalNotices } from '../scripts/pixelPalNotices'
+import { NewSpriteDialog } from '../src/pixelPal/NewSpriteDialog'
+import { blankPng, checkNewSprite, newSpritePath } from '../src/pixelPal/newSprite'
 import { createPixelPalPanel } from '../src/pixelPal/PixelPalPanel'
 import { createSpriteEditor } from '../src/pixelPal/spriteEditor'
 import { createAssetStore } from '../src/project/assetStore'
@@ -139,11 +142,21 @@ describe('sprite editor panel', () => {
   }
   const saveButton = () => screen.getByRole('button', { name: 'Save to project' })
 
-  it('waits for a file, then shows it and saves it', async () => {
-    const { choose, drawing, harness } = renderPanel()
-    expect(screen.getByText(/^Double-click a \.png or \.piskel/)).toBeTruthy()
-    expect(saveButton()).toHaveProperty('disabled', true)
-    choose('img/characters/hero.png')
+  it('offers the sprites of the project, then shows the chosen one and saves it', async () => {
+    const { drawing, harness } = renderPanel()
+    act(() => {
+      harness.assets.write('img/characters/hero.piskel', '{}')
+      harness.assets.write('img/pictures/only.piskel', '{}')
+      harness.assets.write('audio/bgm/town.ogg', Uint8Array.of(1))
+    })
+    const list = screen.getByRole('list', { name: 'Sprites in this project' })
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((button) => button.title),
+    ).toEqual(['img/characters/hero.png', 'img/characters/villain.png', 'img/pictures/only.piskel'])
+    expect(screen.queryByRole('button', { name: 'Save to project' })).toBeNull()
+    await userEvent.click(within(list).getByTitle('img/characters/hero.png'))
     await drawing('hero')
     await userEvent.click(saveButton())
     expect(
@@ -249,7 +262,7 @@ describe('sprite editor panel', () => {
       store.dispatch(editorUiSlice.actions.projectOpened({ folderName: null }))
     })
     expect(screen.queryByRole('img')).toBeNull()
-    expect(saveButton()).toHaveProperty('disabled', true)
+    expect(screen.getByRole('heading', { name: 'Choose a sprite to edit' })).toBeTruthy()
     expect(store.getState().editorUi.unsavedSprite).toBeNull()
     const release = fake.hold()
     choose('img/characters/hero.png')
@@ -260,6 +273,54 @@ describe('sprite editor panel', () => {
     })
     await drawing('hero')
     expect(fake.opened().at(-1)).toEqual({ name: 'hero', image: Uint8Array.of(42) })
+  })
+})
+
+describe('new sprite', () => {
+  const HERO_DRAFT = { folder: 'img/characters', name: 'hero', width: 48, height: 64 }
+
+  it('makes a safe path out of the name', () => {
+    expect(newSpritePath('img/tilesets', ' My Town.PNG ')).toBe('img/tilesets/My_Town.png')
+    expect(newSpritePath('img/tilesets', ' ../ ')).toBeNull()
+  })
+
+  it('refuses a missing name, one in use and an impossible size', () => {
+    const errorsOf = (draft: Partial<typeof HERO_DRAFT>, paths: readonly string[] = []) => {
+      const checked = checkNewSprite({ ...HERO_DRAFT, ...draft }, paths)
+      return checked.success ? null : checked.error
+    }
+    expect(errorsOf({})).toBeNull()
+    expect(errorsOf({ width: 1024, height: 1 })).toBeNull()
+    expect(errorsOf({ name: '  ' })).toEqual({ name: 'Give the sprite a name' })
+    // Another disk may not tell the two apart, and a lone .piskel would be opened instead.
+    expect(errorsOf({}, ['img/characters/Hero.PNG'])?.name).toMatch(/already in the project/)
+    expect(errorsOf({}, ['img/characters/hero.piskel'])?.name).toMatch(/already in the project/)
+    expect(errorsOf({}, ['img/pictures/hero.png'])).toBeNull()
+    for (const width of [0, 1025, 1.5, Number.NaN]) {
+      expect(errorsOf({ width })?.size).toMatch(/from 1 to 1024/)
+    }
+  })
+
+  it('starts from an empty picture', () => {
+    const { width, height, data } = decodePng(blankPng(3, 2))
+    expect([width, height]).toEqual([3, 2])
+    expect(data.every((value) => value === 0)).toBe(true)
+  })
+
+  it('suggests a size for the kind until one is typed', async () => {
+    renderInApp(<NewSpriteDialog files={createAssetStore()} onClose={vi.fn()} />)
+    const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value
+    const pick = async (kind: string): Promise<void> => {
+      await userEvent.click(screen.getByRole('combobox', { name: 'Kind' }))
+      await userEvent.click(await screen.findByRole('option', { name: kind }))
+    }
+    expect([value('Width (pixels)'), value('Height (pixels)')]).toEqual(['48', '64'])
+    await pick('Tileset image')
+    expect([value('Width (pixels)'), value('Height (pixels)')]).toEqual(['128', '128'])
+    await userEvent.clear(screen.getByLabelText('Width (pixels)'))
+    await userEvent.type(screen.getByLabelText('Width (pixels)'), '32')
+    await pick('Picture')
+    expect([value('Width (pixels)'), value('Height (pixels)')]).toEqual(['32', '128'])
   })
 })
 

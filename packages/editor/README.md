@@ -45,14 +45,12 @@ wheel, about the cursor, in whole-number steps so pixels stay square.
 
 ## Sprite editor and hot reloading
 
-The sprite editor is the [`pixel-pal`](https://www.npmjs.com/package/pixel-pal) npm
-package (GPL-2.0), a prebuilt page that `scripts/pixelPalPlugin.ts` ships unmodified
-under `pixel-pal/`. It runs in an iframe and speaks a Zod-validated `postMessage`
-protocol (`pixelPal/protocol.ts`). Double-clicking a `.png` or
-`.piskel` in the asset browser opens it with its layers and frames; saving writes
+The sprite editor is the React component of the [`pixel-pal`](https://www.npmjs.com/package/pixel-pal)
+npm package (GPL-2.0), loaded when a sprite is first opened and coloured from the app's
+theme. `pixelPal/spriteEditor.ts` connects it to the project's files. Double-clicking a
+`.png` or `.piskel` in the asset browser opens it with its layers and frames; saving writes
 the updated `.png` and `.piskel`. Any asset change resets the texture cache
-(`Assets.cache.reset()`), so the map canvas shows new art immediately. The bridge
-only accepts messages from its own origin and the iframe's window.
+(`Assets.cache.reset()`), so the map canvas shows new art immediately.
 
 ## AI assistant
 

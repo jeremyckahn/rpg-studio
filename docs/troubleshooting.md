@@ -77,11 +77,13 @@ authenticated, or change the setting.
 
 ## Editor
 
-### Sprite editor says "did not respond" or stays blank
+### The sprite editor "could not be loaded"
 
-- `pnpm install` has not run since `pixel-pal` was added or updated, or the dev server was running at the time → install, then **restart the
-  Vite dev server** (it reads the package once, at startup).
-- The installed `pixel-pal` predates its embedded mode → the `pixelPalPlugin` test says so; update the package.
+Its code is a separate chunk, fetched when a sprite is first opened.
+
+- In development: `pnpm install` has not run since `pixel-pal` was updated, or the dev server was running at the time → install, then
+  **restart the Vite dev server**.
+- In production: the tab is older than the last deployment, whose chunks replaced the ones it asks for → reload.
 
 ### A saved sprite does not appear on the map
 

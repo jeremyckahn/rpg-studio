@@ -75,7 +75,7 @@ parameter properties (core's error classes do), so scripts that need core use it
 | Command                                        | Output                                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `pnpm build`                                   | each package's `dist/` (library JS + `.d.ts`); `engine` also builds `dist-player/player.js` |
-| `pnpm build:app`                               | `packages/editor/dist-app/`: the PWA, plus `engine/player.js` and `pixel-pal/`              |
+| `pnpm build:app`                               | `packages/editor/dist-app/`: the PWA, plus `engine/player.js`                               |
 | `pnpm --filter @rpgstudio/engine build:player` | only the player bundle                                                                      |
 | `pnpm --filter @rpgstudio/editor icons`        | regenerate `public/icons/*` with our own PNG encoder                                        |
 
@@ -207,14 +207,14 @@ store. It needs setting up once:
 
 `vite-plugin-pwa` 2 (`generateSW`) configured in `packages/editor/vite.app.config.ts` ([ADR-020](decisions.md#adr-020-installable-pwa-with-a-relative-base)):
 manifest (name, icons incl. maskable, standalone), precache of the shell, engine player and Pixel Pal (limit 6 MB per file),
-`navigateFallback: index.html` denying `/pixel-pal/`, `cleanupOutdatedCaches`. The service worker only registers in
+`navigateFallback: index.html`, `cleanupOutdatedCaches`. The service worker only registers in
 production builds.
 
-## 8. Bundled third-party apps
+## 8. Third-party licenses
 
-The app ships the prebuilt [`pixel-pal`](https://www.npmjs.com/package/pixel-pal) package (GPL-2.0) under `pixel-pal/`, with
-`LICENSE.txt` and `licenses.md` beside it. Nothing is committed: `scripts/pixelPalPlugin.ts` copies it from
-`node_modules` at build time. See [editor.md §6](editor.md#6-pixel-pal).
+Vite writes `licenses.md` with the license of every bundled package, [`pixel-pal`](https://www.npmjs.com/package/pixel-pal)
+(GPL-2.0) among them. It cannot see what a package had already bundled, so `scripts/pixelPalNotices.ts` adds
+`licenses-pixel-pal.md`, the notices of the code and font inside Pixel Pal. See [editor.md §6](editor.md#6-pixel-pal).
 
 ## 9. Local developer tooling
 

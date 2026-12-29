@@ -1,7 +1,7 @@
 import { type RgbaImage, bytesToBase64, decodePng, encodePng, scaleImage } from '@rpgstudio/core'
 import { type ImagePart } from '@rpgstudio/harness'
 
-import { type ImageDecoder, decodeImageInBrowser } from '../pixelPal/bridge.ts'
+import { type ImageDecoder, decodeImageInBrowser } from '../project/decodeImage.ts'
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
 

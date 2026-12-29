@@ -232,7 +232,7 @@ These are all documented in detail in [docs/troubleshooting.md](docs/troubleshoo
 - **The end-to-end tests run the production build**, not `pnpm dev`. After changing source, run
   `pnpm build && pnpm build:app` before `pnpm test:e2e`, or you are testing the old code (the suite fails fast only when
   the build is missing, not when it is stale).
-- **Restart the editor dev server** after updating the `pixel-pal` package (its files are read once, at startup).
+- **Restart the editor dev server** after updating the `pixel-pal` package (Vite pre-bundles dependencies at startup).
 
 ## Things not to do
 

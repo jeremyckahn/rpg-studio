@@ -18,6 +18,7 @@ import {
 import { useRef, useState } from 'react'
 
 import { editorUiSlice } from '../store/slices/editorUi.ts'
+import { fileNameFor } from './assetNames.ts'
 import { useAppDispatch, useAppSelector, useServices } from './services.tsx'
 
 interface UploadTarget {
@@ -47,11 +48,6 @@ const iconFor = (path: string) => {
 }
 
 const OPENABLE = new Set(['png', 'piskel'])
-
-/** Safe file name for something the user uploaded. */
-export const fileNameFor = (name: string): string =>
-  // Only the file's own name counts; any folder part a browser reports is dropped.
-  (name.split(/[\\/]/).at(-1) ?? '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '')
 
 /** Lists the project's images, audio and plugins. Double-click an image to edit it. */
 export const AssetBrowser = () => {

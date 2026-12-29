@@ -32,7 +32,7 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 
 ## Art and sound
 
-- **Sprite Editor:** there is no "new sprite" command; start from an existing PNG. Each frame can be at most 1024×1024 pixels; larger images cannot be opened.
+- **Sprite Editor:** each frame can be at most 1024×1024 pixels; larger images cannot be opened.
 - No button to delete or rename an asset inside the editor (the AI assistant can).
 - Audio playback is tested in Chromium only; if another browser misbehaves, [report it](https://github.com/jeremyckahn/rpg-studio/issues).
 

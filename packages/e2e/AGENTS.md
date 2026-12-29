@@ -56,7 +56,7 @@ test/battles.e2e.ts           battles: won and lost in an exported game, built b
 test/undo-redo.e2e.ts         undo, redo, shortcuts, the unsaved marker
 test/database.e2e.ts          the schema-driven data grid
 test/assets.e2e.ts            the asset browser and uploads
-test/sprite-editor.e2e.ts     the embedded Pixel Pal editor
+test/sprite-editor.e2e.ts     Pixel Pal, the sprite editor
 test/project-files.e2e.ts     folders (save, open), replacing a project, leaving the page
 test/import-export.e2e.ts     project zip download and import, game export
 test/exported-game.e2e.ts     playing an exported game on desktop and on a phone

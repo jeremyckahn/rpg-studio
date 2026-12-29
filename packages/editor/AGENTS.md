@@ -37,7 +37,7 @@ src/components/               MasterLayout, MenuBar, AssetBrowser, MapEditorWork
                               events/{EventEditorDialog, CommandList, SchemaFields, schemaForm, EventsSection, …},
                               assistant/{AssistantPanel, AiSettingsDialog, ChatItems, Composer, markdown}
 src/canvas/                   mapScene (Pixi), geometry (pure), tools (paint controller), events (pure), gestures (touch reducer)
-src/pixelPal/                 protocol, bridge, PixelPalPanel, textureInvalidation
+src/pixelPal/                 spriteEditor (Pixel Pal ↔ project files; no React), PixelPalPanel, SpriteChooser, newSprite + NewSpriteDialog, textureInvalidation
 src/export/                   packager (pure; findGameProblems is shared with the preview), zip, archive, engineFiles (+ download helper)
 src/preview/                  the Play tab: previewController (run state, live reload), previewControls / previewReload /
                               previewStart / previewAssets / previewInfo (pure), previewHost (editor wiring), previewHub,
@@ -47,7 +47,7 @@ src/ai/                       assistant (the conversation), toolHost, tools/, sy
 src/scripting/                queries, applyActions, global (window.RPGStudio)
 src/pwa/register.ts           service worker registration and update flow (production only)
 src/links.ts                  USER_GUIDE_URL and the user-guide pages the app links to (docs/user-guide: see root AGENTS.md)
-scripts/                      generate-icons.ts, enginePlayerPlugin.ts, pixelPalPlugin.ts
+scripts/                      generate-icons.ts, enginePlayerPlugin.ts, pixelPalNotices.ts
 public/                       icons/ (generated)
 vite.config.ts                library build;  vite.app.config.ts  the PWA app build (dev/build:app/preview)
 test/                         see docs/testing.md; render.tsx (RTL harness), fakeModel.ts (a scripted AI model)
@@ -60,7 +60,10 @@ test/                         see docs/testing.md; render.tsx (RTL harness), fak
 - `selectIsDirty` compares `project.revision` with `editorUi.savedRevision`; snapshots carry their revision.
 - `session.save` writes only changed files; `exportGame` refuses broken games (`ExportError`).
 - `MapScene` rebuilds a layer only when its object reference, the tileset texture or the map width changed.
-- The Pixel Pal bridge accepts a message only if `origin` matches and `source` is the iframe's window, after Zod parsing.
+- `pixel-pal` is loaded with a dynamic `import()` when a sprite is first opened. Elsewhere use only `import type … from 'pixel-pal'`:
+  `import { type … }` keeps a side-effect import and pulls it into the main bundle (an e2e test checks).
+- Pixel Pal's drawing outlives the panel, so a held sprite is matched by path **and** `editorUi.projectNumber`: paths repeat between projects.
+- `selectIsDirty` is about the project; `selectHasUnsavedWork` adds a sprite not yet saved into it. Guard anything that discards work with the second.
 - `applyActions` and the AI tool host validate with `ProjectActionSchema`, dry-run on a copy and apply batches atomically. Everything
   the assistant does for one message shares one history group.
 - The API key lives in browser storage only: never in Redux, the project, a log or an error message.

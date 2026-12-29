@@ -18,7 +18,7 @@ Click **Add** and choose what kind of file you are adding; the file picker then 
 
 Only the file's own name is used; folders in the name are dropped. **Adding a file with the same name as an existing one replaces it.**
 
-Assets are listed by folder. **Double-click** a `.png` or `.piskel` file to edit it in the [Sprite Editor](sprite-editor.md). Other file types just show their path.
+Assets are listed by folder. **Double-click** a `.png` or `.piskel` file to edit it in the [Sprite Editor](sprite-editor.md). Other file types just show their path. To draw an image from scratch instead of adding a file, use [**New sprite**](sprite-editor.md#starting-a-new-sprite) in the Sprite Editor.
 
 There is no button to delete or rename an asset yet. To remove one, delete it from the project folder and re-open the project, or ask the [AI assistant](ai-assistant.md). Assets are saved with the project; see [Projects and Saving](projects-and-saving.md).
 

@@ -3,7 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { AssetBrowser, fileNameFor } from '../src/components/AssetBrowser'
+import { AssetBrowser } from '../src/components/AssetBrowser'
+import { fileNameFor } from '../src/components/assetNames'
 import { MenuBar } from '../src/components/MenuBar'
 import { createHarness, renderInApp } from './render'
 

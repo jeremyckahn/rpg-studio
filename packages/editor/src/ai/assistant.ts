@@ -17,7 +17,7 @@ import {
 } from '@rpgstudio/harness'
 import { type Unsubscribe, bytesToBase64 } from '@rpgstudio/core'
 
-import { type ImageDecoder } from '../pixelPal/bridge.ts'
+import { type ImageDecoder } from '../project/decodeImage.ts'
 import { type PluginTrust } from '../plugins/pluginTrust.ts'
 import { type PreviewHub } from '../preview/previewHub.ts'
 import { type ProjectSession } from '../project/session.ts'

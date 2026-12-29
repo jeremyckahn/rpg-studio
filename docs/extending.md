@@ -55,8 +55,11 @@ A table touches several enumerations, all of which are deliberate single sources
 3. `engine/src/game/interpreter.ts`: add a case to `execute` (the `switch` is exhaustive). Decide whether the
    command blocks: set `interpreter.waitTicks` or `waitingForMessage` to block, otherwise it runs inline.
    Use `rt.audio`, `rt.bus`, `setSwitch`/`setVariable` helpers; do not read clocks or randomness except `state.rng`.
-4. If it references other project data (a map, an item), extend `validateProject` so dangling references are rejected.
-5. Docs: the command table **and** the compact-code list in `data-model.md` §5 (the docs test checks both). Tests: schema accept/reject (`core/test/schemas.test.ts`), compact
+4. The event editor needs nothing: its menu entry, form and one-line summary come from the schema
+   (`editor/src/components/events/schemaForm.ts`). Optionally add a nicer summary to `describeCommand`, useful starting values to
+   `blankCommand`, a label to `LABELS` in `SchemaFields.tsx`, or a picker in its `Field`.
+5. If it references other project data (a map, an item), extend `validateProject` so dangling references are rejected.
+6. Docs: the command table **and** the compact-code list in `data-model.md` §5 (the docs test checks both). Tests: schema accept/reject (`core/test/schemas.test.ts`), compact
    round-trip (`core/test/events.test.ts`, add it to the `commands` list there), engine behaviour
    (`engine/test/events.test.ts`, using `solo([...])`).
 

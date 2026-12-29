@@ -57,4 +57,4 @@ The seven **stats** are `maxHp`, `maxMp`, `attack`, `defense`, `magic`, `speed` 
 
 ## Switches and variables
 
-Events use numbered **switches** (on/off) and **variables** (whole numbers) to remember what has happened. There is no table for them; just use any positive whole number as an id. Optional human-readable names can be given in `project.json` under `switchNames` and `variableNames`. See [Events](events.md#switches-and-variables).
+Events use numbered **switches** (on/off) and **variables** (whole numbers) to remember what has happened. There is no table for them; pick or name them in the event editor, or under **Switches** and **Variables** in the **Properties** panel of the Map tab. See [Events](events.md#switches-and-variables).

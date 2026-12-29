@@ -17,6 +17,7 @@ const TOOL_LABELS = {
   fill: 'Fill (flood fill the region)',
   eraser: 'Eraser',
   collision: 'Collision (toggle solid cells)',
+  event: 'Events (place, select and move events)',
   pan: 'Pan (drag to move the view)',
 } as const
 
@@ -31,7 +32,7 @@ describe('MapEditorWorkspace', () => {
     const states = () => Object.values(TOOL_LABELS).map((label) => pressed(label))
 
     expect(store.getState().editorUi.tool).toBe('pencil')
-    expect(states()).toEqual(['true', 'false', 'false', 'false', 'false'])
+    expect(states()).toEqual(['true', 'false', 'false', 'false', 'false', 'false'])
 
     for (const [tool, label] of Object.entries(TOOL_LABELS)) {
       await userEvent.click(screen.getByRole('button', { name: label }))

@@ -13,7 +13,7 @@ You can install the editor as an app (Chrome: the install icon in the address ba
 ## 2. Look around
 
 - The **top bar** has the **File**, **Edit** and **View** menus, undo and redo, and the **Assistant** button.
-- The **Map** tab is where you paint. The **Tools** panel lists your maps, layers and tileset; the **Properties** panel has map settings and the event list.
+- The **Map** tab is where you paint. The **Tools** panel lists your maps, layers and tileset; the **Properties** panel has map settings and the list of events.
 - The **Database** tab holds actors, items and the rest; **Sprite Editor** is for pixel art.
 
 Full tour: [The Interface](the-interface.md).
@@ -33,27 +33,14 @@ By default the player can walk anywhere. Choose the **Collision** tool (the circ
 
 ## 5. Add a character to talk to
 
-Maps become interactive through **events**. In the **Properties** panel, scroll to **Events (JSON)** and replace the contents with:
+Maps become interactive through **events**.
 
-```json
-[
-  {
-    "id": 1,
-    "name": "Greeter",
-    "x": 12,
-    "y": 7,
-    "pages": [
-      {
-        "trigger": "action",
-        "solid": true,
-        "commands": [{ "command": "ShowText", "text": "Welcome to my game!" }]
-      }
-    ]
-  }
-]
-```
+1. Pick the **Events** tool (the waving person) and double-click a cell near the start position, for example two tiles to its right. The event editor opens.
+2. Type a name, such as `Greeter`.
+3. Under **Commands**, click **Add command** and choose **Show text**. Type `Welcome to my game!` in **Text**.
+4. Click **Save event**.
 
-Click **Apply events**. A red error box means something is wrong with the JSON, and tells you what. A character on the map will need a picture: see [Events](events.md#giving-an-event-a-picture).
+If something is missing, a red box tells you what. The character is invisible until you give it a picture: see [Events](events.md#giving-an-event-a-picture).
 
 ## 6. Play it
 

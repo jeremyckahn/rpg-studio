@@ -45,7 +45,7 @@ On the Play tab the right-hand column shows what the game is doing, read-only:
 - whether it is running or paused, and its tick counter;
 - the map, the player's tile and facing direction, the message on screen and whether an event is running;
 - the party (level, HP, MP), the gold and the items held;
-- every **switch** and **variable** that has a name in `project.json` ([Events](events.md#switches-and-variables)) or has been set so far, with the name if it has one and its value (switches ON or OFF).
+- every **switch** and **variable** that has a name ([Events](events.md#switches-and-variables)) or has been set so far, with the name if it has one and its value (switches ON or OFF).
 
 On a phone it is the **Debug** section of the bottom sheet. Clicking inside the panel counts as leaving the game, so the game pauses; the panel keeps showing the values at the moment it paused, and resuming brings them back to life.
 

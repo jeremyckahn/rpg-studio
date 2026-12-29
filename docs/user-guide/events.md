@@ -2,7 +2,7 @@
 
 **Events** make a map come alive: characters who talk, doors that lead somewhere, chests that open once, cutscenes. An event is a small script attached to a cell on a map.
 
-There is no visual event editor yet. You write events as **JSON** in the **Properties** panel, under **Events (JSON)**. The editor checks everything you write and explains mistakes, so it is hard to break your project by accident. If you would rather not write JSON by hand, the [AI assistant](ai-assistant.md) can write events for you.
+You build events with forms: place one on the map, open it, and add what it does from a menu. If you prefer to describe what you want in words, the [AI assistant](ai-assistant.md) can write events for you, and there is a [JSON view](#the-json-view) for advanced use.
 
 ## The big picture
 
@@ -21,15 +21,54 @@ Map
 - It has one or more **pages**. At any moment the event uses the **highest-numbered page whose conditions are all true**. If **no** page qualifies, the event is **inert and invisible**.
 - That is how a chest changes after you open it, or an NPC says something new after a quest: later pages have conditions on switches or variables.
 
-## Editing events in the editor
+## Placing events on the map
 
-1. Open the **Map** tab and pick the map. In the **Properties** panel scroll to **Events (JSON)**. The box holds this map's events as a JSON array (`[]` for a new map).
+Pick the **Events** tool (the waving person) in the map toolbar.
+
+| To…    | Mouse                                                               | Touch                 |
+| ------ | ------------------------------------------------------------------- | --------------------- |
+| Place  | Click an empty cell                                                 | Tap an empty cell     |
+| Select | Click an event; it turns yellow                                     | Tap it                |
+| Move   | Drag it                                                             | Drag it               |
+| Edit   | Double-click it, or **Edit** in the bar that appears over the map   | **Edit** in the bar   |
+| Delete | **Delete** (or Backspace) on the keyboard, or **Delete** in the bar | **Delete** in the bar |
+
+An event cannot be dropped on another one: it stays on the last free cell and a message says so. Double-clicking an empty cell places an event and opens it.
+
+The **Events** list in the **Properties** panel shows the same events with their cells. Click one to select it, use the pencil to edit it and the trash button to delete it. **Add event** places a new one on a free cell near the middle of the map and opens it.
+
+Each of these is one step for **Undo**.
+
+## The event editor
+
+At the top are the event's **name** (a label for you) and its cell. Below are the **pages** as tabs, with buttons to add, copy, move and delete a page. Each page has:
+
+- **Conditions**: when the page can be used. **Add condition** adds a check of a [switch or variable](#switches-and-variables); all of them must be true.
+- **Behaviour**: the [trigger](#triggers) and whether the event is **solid**.
+- **Graphic**: a character sheet from your project, the size of one frame, and the frame. Click a frame in the picture to use it. **None** makes the event invisible.
+- **Commands**: what happens, from top to bottom.
+
+To build the commands:
+
+- **Add command** opens the menu of commands and adds the one you choose at the end. A **Conditional branch** has its own **Add command** under **Then** and under **Else**, and branches can hold more branches.
+- Click a command to open its form, and again to close it. Under the form are **Insert below**, move up, move down, duplicate and delete.
+- Maps, sounds, switches and variables are picked from lists. Sounds come from your [assets](assets.md#audio-formats), so add the file first.
+
+**Save event** stores everything as **one undo step**. If something is missing or impossible, a red box says what and where (for example `Page 1, command 2, text: Too small`, or a transfer to a cell outside the map), and nothing is changed until you fix it. **Cancel** or Escape leaves the event as it was, and asks first if you changed something. Saving the project (Ctrl+S) waits until you have saved or cancelled the event.
+
+## The JSON view
+
+Events are stored as JSON, and **Events (JSON)** in the **Properties** panel, folded away at first, shows all events of the map that way. It is handy for copying events between maps and for the [recipes](#recipes) below. Nobody has to use it.
+
+1. Open **Events (JSON)**. The box holds this map's events as a JSON array (`[]` for a new map).
 2. Edit the text. The **Apply events** button turns on when the text differs from what is stored.
 3. Click **Apply events**. Either:
    - everything is accepted, and the whole list is replaced in **one undo step**; or
    - a red box lists up to three problems with their location (for example `events.0.pages.0.commands.0.text: Too small`). Nothing changes until it is fixed.
 
 Rules the editor enforces: valid JSON; every field has the right type and range; **unknown fields are rejected** (so a typo like `"triger"` is caught instead of being silently ignored); event ids are unique on the map; events sit inside the map; any `TransferPlayer` targets a map and cell that exist.
+
+The rest of this page describes the parts of an event and shows them as JSON. The forms have the same fields under the same names, written as words (`TransferPlayer` is **Transfer player**).
 
 ## An event, field by field
 
@@ -120,7 +159,7 @@ Put conditions in a page's `conditions` list (all must hold) or inside a `Condit
 - A **switch** is a numbered on/off flag. They all start **off**.
 - A **variable** is a numbered whole number. They all start at **0**.
 
-Use any positive whole numbers as ids; there is nothing to create first. Pick a convention (for example, switch 1 = "met the king") and optionally write names into `switchNames` / `variableNames` in `project.json` so you remember. They are shared across all maps and are part of saved games.
+There is nothing to create first: pick a number that is already in use, or **New switch** / **New variable** in the event editor. Give it a **name** right beside the number (for example, switch 1 = "Met the king") so you remember what it is for; the name is saved together with the event. To name or rename them all in one place, open **Switches** or **Variables** in the **Properties** panel; clear a name to remove it. They are shared across all maps and are part of saved games.
 
 ## Commands
 
@@ -195,7 +234,7 @@ Runs `then` if the condition holds, otherwise `else` (optional, defaults to noth
 
 ## Recipes
 
-Each recipe is a complete `Events (JSON)` value. Adjust the coordinates, sheet paths and ids to your map. For recipes that use a picture, add the character sheet first (see [Assets](assets.md)).
+Each recipe is a complete value for [**Events (JSON)**](#the-json-view), and you can build the same thing in the event editor. Adjust the coordinates, sheet paths and ids to your map. For recipes that use a picture, add the character sheet first (see [Assets](assets.md)).
 
 ### A character who talks
 
@@ -388,4 +427,4 @@ No `graphic` means invisible. It still triggers when the player steps on it.
 - A solid event (`solid: true`) with the `touch` trigger starts when the player **bumps** into it.
 - A message waits for the player's confirm. A `parallel` event never receives that confirm, so **do not use `ShowText` in a `parallel` page**: the message would stay on screen and that page would stop.
 - If an event never starts, check: Is its page's `conditions` list true? Is `trigger` what you expect? Is another event running (an autorun that never ends blocks everything)? Is the event inside the map?
-- **Undo** (Ctrl+Z) reverts **Apply events** in one step.
+- **Undo** (Ctrl+Z) reverts **Save event** or **Apply events** in one step.

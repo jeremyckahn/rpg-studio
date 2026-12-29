@@ -91,7 +91,7 @@ Each file is a JSON array of records (`[]` when empty). See [Database](database.
 
 - `layers[].data` has exactly `width × height` numbers, **row by row from the top-left**. `0` is empty; `n` is tile `n` in the tileset. Layers are listed **bottom to top**.
 - `collision` has one number per cell, made of flags added together (see below). The editor's Collision tool only sets `0` and `1`.
-- `events` is the same array you edit in the Properties panel; see [Events](events.md).
+- `events` is the same array the **Events (JSON)** view of the Properties panel shows; see [Events](events.md).
 
 ### Collision flags
 

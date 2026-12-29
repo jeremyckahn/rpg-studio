@@ -35,12 +35,14 @@ const audioCommand = <const C extends string>(command: C) =>
     pitch,
   })
 
-const ConditionalBranchHeadSchema = z.strictObject({
+/** A branch without its two (recursive) command lists: the part a form can be derived from. */
+export const ConditionalBranchHeadSchema = z.strictObject({
   command: z.literal('ConditionalBranch'),
   condition: ConditionSchema,
 })
 
-const LeafCommandSchema = z.discriminatedUnion('command', [
+/** Every command but the recursive one. The event editor builds its menu and forms from these options. */
+export const LeafCommandSchema = z.discriminatedUnion('command', [
   z.strictObject({
     command: z.literal('ShowText'),
     face: z.string().max(128).optional(),

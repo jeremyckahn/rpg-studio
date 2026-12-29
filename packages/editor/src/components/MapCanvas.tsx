@@ -10,9 +10,11 @@ import {
   initialTouchState,
   reduceTouch,
 } from '../canvas/gestures.ts'
+import { eventAt } from '../canvas/events.ts'
 import { createPaintController } from '../canvas/tools.ts'
-import { type RootState, selectCurrentMap } from '../store/index.ts'
+import { type RootState, selectCurrentMap, selectSelectedEvent } from '../store/index.ts'
 import { editorUiSlice, ZOOM_LEVELS } from '../store/slices/editorUi.ts'
+import { ownsKeys } from './keyboard.ts'
 import { useAppDispatch, useServices } from './services.tsx'
 
 const toScreen = (event: { clientX: number; clientY: number }, element: HTMLElement): Vec2 => {
@@ -64,6 +66,7 @@ export const MapCanvas = () => {
           zoom: ZOOM_LEVELS[state.editorUi.zoomIndex] ?? 1,
           tool: state.editorUi.tool,
           selectedTile: state.editorUi.selectedTile,
+          selectedEvent: selectSelectedEvent(state)?.id ?? null,
         }
       }
 
@@ -187,13 +190,23 @@ export const MapCanvas = () => {
       const onPointerLeave = (): void => {
         if (!paint.active()) scene.setHover(null)
       }
+      /** Opens the event editor; the first click of the pair has selected or placed the event. */
+      const onDoubleClick = (event: MouseEvent): void => {
+        const state = store.getState()
+        const map = selectCurrentMap(state)
+        if (!map || state.editorUi.tool !== 'event') return
+        const hit = eventAt(map, scene.cellAt(toScreen(event, container)))
+        if (hit) {
+          dispatch(editorUiSlice.actions.eventEditorOpened({ mapId: map.id, eventId: hit.id }))
+        }
+      }
       const onWheel = (event: WheelEvent): void => {
         event.preventDefault()
         scene.setZoomAnchor(toScreen(event, container))
         dispatch(editorUiSlice.actions.zoomStepped(event.deltaY < 0 ? 1 : -1))
       }
       const onKeyDown = (event: KeyboardEvent): void => {
-        if (event.code === 'Space' && !(event.target instanceof HTMLInputElement)) {
+        if (event.code === 'Space' && !ownsKeys(event.target)) {
           spaceHeld = true
           event.preventDefault()
         }
@@ -210,6 +223,7 @@ export const MapCanvas = () => {
       canvas.addEventListener('pointerup', onPointerUp)
       canvas.addEventListener('pointercancel', onPointerUp)
       canvas.addEventListener('pointerleave', onPointerLeave)
+      canvas.addEventListener('dblclick', onDoubleClick)
       canvas.addEventListener('wheel', onWheel, { passive: false })
       canvas.addEventListener('contextmenu', onContextMenu)
       window.addEventListener('keydown', onKeyDown)
@@ -243,6 +257,7 @@ export const MapCanvas = () => {
         canvas.removeEventListener('pointerup', onPointerUp)
         canvas.removeEventListener('pointercancel', onPointerUp)
         canvas.removeEventListener('pointerleave', onPointerLeave)
+        canvas.removeEventListener('dblclick', onDoubleClick)
         canvas.removeEventListener('wheel', onWheel)
         canvas.removeEventListener('contextmenu', onContextMenu)
         window.removeEventListener('keydown', onKeyDown)

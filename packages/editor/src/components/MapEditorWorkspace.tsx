@@ -1,6 +1,7 @@
 import BorderStyle from '@mui/icons-material/BorderStyle'
 import Brush from '@mui/icons-material/Brush'
 import FormatColorFill from '@mui/icons-material/FormatColorFill'
+import EmojiPeople from '@mui/icons-material/EmojiPeople'
 import GridOn from '@mui/icons-material/GridOn'
 import Layers from '@mui/icons-material/Layers'
 import Block from '@mui/icons-material/Block'
@@ -21,6 +22,8 @@ import {
 
 import { selectCurrentMap } from '../store/index.ts'
 import { type MapTool, ZOOM_LEVELS, editorUiSlice } from '../store/slices/editorUi.ts'
+import { EventEditorDialog } from './events/EventEditorDialog.tsx'
+import { SelectedEventBar } from './events/SelectedEventBar.tsx'
 import { MapCanvas } from './MapCanvas.tsx'
 import { useAppDispatch, useAppSelector } from './services.tsx'
 import { useLayoutMode } from './useLayoutMode.ts'
@@ -34,6 +37,11 @@ const TOOLS: readonly { tool: MapTool; label: string; icon: React.ReactNode }[] 
   },
   { tool: 'eraser', label: 'Eraser', icon: <AutoFixNormal fontSize="small" /> },
   { tool: 'collision', label: 'Collision (toggle solid cells)', icon: <Block fontSize="small" /> },
+  {
+    tool: 'event',
+    label: 'Events (place, select and move events)',
+    icon: <EmojiPeople fontSize="small" />,
+  },
   { tool: 'pan', label: 'Pan (drag to move the view)', icon: <PanTool fontSize="small" /> },
   {
     tool: 'play',
@@ -173,7 +181,9 @@ export const MapEditorWorkspace = () => {
       </Stack>
       <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <MapCanvas />
+        <SelectedEventBar />
       </Box>
+      <EventEditorDialog />
     </Stack>
   )
 }

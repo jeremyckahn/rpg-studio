@@ -10,11 +10,11 @@ RPG Studio has two layouts. On a **desktop or large tablet** (wider than 900 px)
 ├────────────┬─────────────────────────────────────┬───────────────┤
 │ Assets     │ [Map] [Play] [Database] [Sprite..]  │ Properties    │
 │ (files)    │ ┌─ toolbar ───────────────────────┐ │ Map           │
-│            │ │ tools · overlays · zoom         │ │ Game start    │
-│ Tools      │ ├─────────────────────────────────┤ │ Events (JSON) │
-│ Maps       │ │                                 │ │               │
-│ Layers     │ │          map canvas             │ │               │
-│ Tileset    │ │                                 │ │               │
+│            │ │ tools · overlays · zoom         │ │ Events        │
+│ Tools      │ ├─────────────────────────────────┤ │ Game start    │
+│ Maps       │ │                                 │ │ Switches,     │
+│ Layers     │ │          map canvas             │ │  variables    │
+│ Tileset    │ │                                 │ │ Events (JSON) │
 │            │ └─────────────────────────────────┘ │ Design notes  │
 └────────────┴─────────────────────────────────────┴───────────────┘
 ```
@@ -69,7 +69,7 @@ Opens this guide.
 
 ## The workspaces
 
-- **Map**: paint tiles, set collision, manage maps and layers, write events. See [Building Maps](building-maps.md).
+- **Map**: paint tiles, set collision, manage maps and layers, place and edit [events](events.md). See [Building Maps](building-maps.md).
 - **Database**: edit actors, classes, items, skills and enemies in tables. See [Database](database.md).
 - **Sprite Editor**: draw and edit pixel art. See [Sprite Editor](sprite-editor.md).
 

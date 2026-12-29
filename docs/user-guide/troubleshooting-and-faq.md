@@ -62,9 +62,9 @@ Check, in order: the page's `conditions` are all true (switches off by default, 
 
 An `autorun` page that is still eligible restarts forever. End it by setting a switch the page's condition checks. A `ShowText` inside a `parallel` page never gets its confirm and stays on screen; use `action`, `touch` or `autorun` for messages.
 
-### "Apply events" shows a red box
+### The event editor will not save, or "Apply events" shows a red box
 
-Read the first line: it gives a path such as `events.0.pages.0.commands.1.volume` and the problem. Common causes: a trailing comma, single quotes, a misspelled field (unknown fields are rejected), or a number outside its range.
+In the event editor the message names the page, the command and the field, for example `Page 1, command 2, text`: an empty text, a sound that has not been chosen, or a number that is blank or out of range. In the JSON view, read the first line: it gives a path such as `events.0.pages.0.commands.1.volume` and the problem. Common causes: a trailing comma, single quotes, a misspelled field (unknown fields are rejected), or a number outside its range.
 
 ## The Play tab
 

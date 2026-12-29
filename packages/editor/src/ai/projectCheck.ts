@@ -241,6 +241,7 @@ const ENDS_AUTORUN: ReadonlySet<EventCommandName> = new Set<EventCommandName>([
 const NEEDS_ANSWER: ReadonlySet<EventCommandName> = new Set<EventCommandName>([
   'ShowText',
   'Choices',
+  'StartBattle',
 ])
 
 const parallelFindings = (project: Project): ProjectFinding[] =>
@@ -285,13 +286,25 @@ const allConditions = (project: Project): readonly Condition[] => [
   ),
 ]
 
-const itemFindings = (project: Project): ProjectFinding[] => {
-  if (project.meta.plugins.length > 0) return []
-  const given = new Set(
+/** Every enemy that some battle can bring. */
+const foughtEnemies = (project: Project): ReadonlySet<number> =>
+  new Set(
     allCommands(project).flatMap((command) =>
-      command.command === 'ChangeItems' && command.operation === 'give' ? [command.itemId] : [],
+      command.command === 'StartBattle' ? command.enemyIds : [],
     ),
   )
+
+const itemFindings = (project: Project): ProjectFinding[] => {
+  if (project.meta.plugins.length > 0) return []
+  const fought = foughtEnemies(project)
+  const given = new Set([
+    ...allCommands(project).flatMap((command) =>
+      command.command === 'ChangeItems' && command.operation === 'give' ? [command.itemId] : [],
+    ),
+    ...project.database.enemies
+      .filter((enemy) => fought.has(enemy.id))
+      .flatMap((enemy) => enemy.drops.filter(({ chance }) => chance > 0).map((d) => d.itemId)),
+  ])
   const checked = new Set(
     allConditions(project).flatMap((c) => (c.type === 'item' ? [c.itemId] : [])),
   )

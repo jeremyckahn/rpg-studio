@@ -8,6 +8,8 @@ import {
   type EventCommandName,
   LeafCommandSchema,
   MAX_CHOICES,
+  type StartBattleCommand,
+  StartBattleHeadSchema,
   type Tilemap,
 } from '@rpgstudio/core'
 import { z } from 'zod'
@@ -114,7 +116,12 @@ const byLiteral = (
   Object.fromEntries(schemas.map((schema) => [literalOf(schema, field), schema]))
 
 const COMMAND_SCHEMAS = byLiteral(
-  [...LeafCommandSchema.options, ConditionalBranchHeadSchema, ChoicesHeadSchema],
+  [
+    ...LeafCommandSchema.options,
+    ConditionalBranchHeadSchema,
+    ChoicesHeadSchema,
+    StartBattleHeadSchema,
+  ],
   'command',
 )
 export const COMMAND_NAMES = Object.keys(COMMAND_SCHEMAS) as readonly EventCommandName[]
@@ -148,6 +155,7 @@ export interface Names {
   readonly maps: readonly NamedRecord[]
   readonly items: readonly NamedRecord[]
   readonly actors: readonly NamedRecord[]
+  readonly enemies: readonly NamedRecord[]
 }
 
 /** The table a field picks its record from. */
@@ -182,6 +190,10 @@ export const blankCommand = (name: EventCommandName, map: Tilemap, names: Names)
       ],
     }
   }
+  if (name === 'StartBattle') {
+    const first = names.enemies[0]?.id ?? 1
+    return { command: name, enemyIds: [first], canFlee: true, win: [], lose: [], flee: [] }
+  }
   const schema = COMMAND_SCHEMAS[name]
   const blank = {
     command: name,
@@ -206,6 +218,16 @@ export interface Branch {
   readonly replace: (commands: EventCommand[]) => EventCommand
 }
 
+/** `lose` says what an empty list means, because it is not "nothing happens". */
+const battleArmLabel = (arm: 'win' | 'lose' | 'flee', { lose }: StartBattleCommand): string =>
+  arm === 'win'
+    ? 'When won'
+    : arm === 'flee'
+      ? 'When fled'
+      : lose.length === 0
+        ? 'When lost (empty: game over)'
+        : 'When lost'
+
 export const branchesOf = (command: EventCommand): readonly Branch[] => {
   switch (command.command) {
     case 'ConditionalBranch':
@@ -225,6 +247,15 @@ export const branchesOf = (command: EventCommand): readonly Branch[] => {
           options: command.options.toSpliced(index, 1, { ...option, commands }),
         }),
       }))
+    case 'StartBattle':
+      return (['win', 'lose', 'flee'] as const)
+        .filter((arm) => arm !== 'flee' || command.canFlee || command.flee.length > 0)
+        .map((arm) => ({
+          key: arm,
+          label: battleArmLabel(arm, command),
+          commands: command[arm],
+          replace: (commands) => ({ ...command, [arm]: commands }),
+        }))
     default:
       return []
   }
@@ -289,6 +320,8 @@ export const describeCommand = (command: EventCommand, names: Names): string => 
       return `If ${describeCondition(command.condition, names)}`
     case 'Choices':
       return `Choices: ${command.text ? `${command.text} ` : ''}${command.options.map((option) => option.text || '(empty)').join(' / ')}`
+    case 'StartBattle':
+      return `Battle: ${command.enemyIds.map((id) => recordName(names.enemies, 'enemy', id)).join(', ')}`
     case 'ChangeItems':
       return `${humanize(command.operation)} ${command.count} × ${recordName(names.items, 'item', command.itemId)}`
     case 'ChangeGold':
@@ -354,6 +387,7 @@ export const describeProblem = (issue: {
     commands: 'command',
     conditions: 'condition',
     options: 'option',
+    enemyIds: 'enemy',
   }
   const place = issue.path.reduce<readonly string[]>((parts, step) => {
     if (typeof step !== 'number')

@@ -2,6 +2,7 @@ import { type EventBus } from '@rpgstudio/core'
 
 import { type ChoicePrompt, type GameEventMap } from '../game/types.ts'
 import { WINDOW_STYLE } from './messageBox.ts'
+import { createOptionList } from './optionList.ts'
 
 export interface ChoiceBox {
   readonly element: HTMLElement
@@ -20,22 +21,11 @@ export const createChoiceBox = (parent: HTMLElement, bus: EventBus<GameEventMap>
     const question = doc.createElement('div')
     question.setAttribute('aria-live', 'polite')
     question.textContent = text ? (face ? `${face}: ${text}` : text) : (face ?? '')
-    const list = doc.createElement('div')
-    list.setAttribute('role', 'listbox')
-    list.setAttribute('aria-label', question.textContent || 'Choices')
-    list.append(
-      ...options.map((option, index) => {
-        const selected = index === menu.index
-        const row = doc.createElement('div')
-        row.setAttribute('role', 'option')
-        row.setAttribute('aria-selected', String(selected))
-        row.textContent = option
-        row.setAttribute(
-          'style',
-          `padding:2px 8px;border-radius:4px;${selected ? 'background:#dfe6ff;color:#080c28' : ''}`,
-        )
-        return row
-      }),
+    const list = createOptionList(
+      doc,
+      question.textContent || 'Choices',
+      options.map((label) => ({ label })),
+      menu.index,
     )
     element.replaceChildren(...(question.textContent ? [question] : []), list)
     element.style.display = 'block'

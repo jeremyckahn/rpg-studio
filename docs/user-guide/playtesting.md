@@ -46,7 +46,7 @@ Testing the end of a long game should not mean walking there first. In the **Map
 On the Play tab the right-hand column shows what the game is doing, read-only:
 
 - whether it is running or paused, and its tick counter;
-- the map, the player's tile and facing direction, the message or question on screen and whether an event is running;
+- the map, the player's tile and facing direction, the message or question on screen, the enemies of a [battle](battles.md) with their HP, and whether an event is running;
 - the party (level, HP, MP), the gold and the items held;
 - every **switch** and **variable** that has a name ([Events](events.md#switches-and-variables)) or has been set so far, with the name if it has one and its value (switches ON or OFF).
 

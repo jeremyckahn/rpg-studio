@@ -23,6 +23,7 @@ const fakeGame = () => ({
     variables: {},
     message: null,
     choices: null,
+    battle: null,
     eventRunning: false,
   }),
   state: { map: { name: 'Town' }, gold: 0, party: [], inventory: {} },

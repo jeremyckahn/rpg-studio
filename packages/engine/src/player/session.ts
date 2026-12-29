@@ -8,6 +8,7 @@ import { type Game, createGame } from '../game/game.ts'
 import { type EngineCapabilities, createEnginePluginManager } from '../plugins/host.ts'
 import { createGameRenderer } from '../renderer/gameRenderer.ts'
 import { type TextureProvider } from '../renderer/textures.ts'
+import { type BattleImage, CONTROLS_INSET, createBattleBox } from './battleBox.ts'
 import { createChoiceBox } from './choiceBox.ts'
 import { createGamepadInput } from './gamepad.ts'
 import { type KeyTarget, createKeyboardInput, mergeInputs } from './input.ts'
@@ -89,7 +90,7 @@ export interface PlayerSession {
 
 /**
  * Boots a game inside `root`: audio (unlocked by the first gesture), the PixiJS renderer, the
- * message and choice boxes, keyboard, gamepad and touch input, engine plugins, and a loop that advances the
+ * message, choice and battle boxes, keyboard, gamepad and touch input, engine plugins, and a loop that advances the
  * simulation at a fixed 60 ticks per second.
  *
  * Everything environmental is a parameter, so the same code runs an exported game (data fetched
@@ -162,6 +163,11 @@ export const createPlayerSession = async (
   const createBoxes = ({ bus }: Game): readonly { dispose: () => void }[] => [
     createMessageBox(stage, bus),
     createChoiceBox(stage, bus),
+    // The same decoded pictures the map is drawn from.
+    createBattleBox(stage, bus, async (path) => {
+      const texture = await textures.load(path)
+      return texture.source.resource as BattleImage
+    }),
   ]
   let boxes = createBoxes(current.game)
   const disposeBoxes = (): void => {
@@ -192,6 +198,8 @@ export const createPlayerSession = async (
   const portrait =
     typeof window.matchMedia === 'function' ? window.matchMedia('(orientation: portrait)') : null
   const reserveControlsSpace = (): void => {
+    // In landscape they float over the lower corners; the battle screen keeps its menus clear of them.
+    stage.style.setProperty(CONTROLS_INSET, touch && !portrait?.matches ? '185px' : '0px')
     stage.style.bottom = touch && portrait?.matches ? `${TOUCH_CONTROLS_HEIGHT}px` : '0'
     renderer.app.resize()
     if (paused) void redraw()

@@ -1,4 +1,4 @@
-import { type Game } from '@rpgstudio/engine'
+import { type BattleSnapshot, type Game } from '@rpgstudio/engine'
 
 /** Plain-JSON facts about the running game, for the status line, the Debug panel and agents. */
 export interface PreviewInfo {
@@ -16,6 +16,8 @@ export interface PreviewInfo {
   readonly message: string | null
   /** The options of the question being asked. */
   readonly choices: readonly string[] | null
+  /** The battle that is on, in the words of the player's screen. */
+  readonly battle: BattleSnapshot | null
   readonly eventRunning: boolean
   readonly gold: number
   readonly party: readonly {
@@ -40,6 +42,7 @@ export const readInfo = (game: Game): PreviewInfo => {
     variables: { ...snapshot.variables },
     message: snapshot.message,
     choices: snapshot.choices?.options ?? null,
+    battle: snapshot.battle,
     eventRunning: snapshot.eventRunning,
     gold: state.gold,
     party: state.party.map(({ actorId, level, hp, mp }) => ({ actorId, level, hp, mp })),

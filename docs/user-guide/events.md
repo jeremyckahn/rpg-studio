@@ -50,9 +50,9 @@ At the top are the event's **name** (a label for you) and its cell. Below are th
 
 To build the commands:
 
-- **Add command** opens the menu of commands and adds the one you choose at the end. A **Conditional branch** has its own **Add command** under **Then** and under **Else**, and branches can hold more branches. **Choices** has one for each answer; add, rename and delete the answers in its form.
+- **Add command** opens the menu of commands and adds the one you choose at the end. A **Conditional branch** has its own **Add command** under **Then** and under **Else**, and branches can hold more branches. **Start battle** has one for each way it can end. **Choices** has one for each answer; add, rename and delete the answers in its form.
 - Click a command to open its form, and again to close it. Under the form are **Insert below**, move up, move down, duplicate and delete.
-- Maps, sounds, switches, variables, items and actors are picked from lists. Sounds come from your [assets](assets.md#audio-formats), so add the file first.
+- Maps, sounds, switches, variables, items, actors and enemies are picked from lists. Sounds come from your [assets](assets.md#audio-formats), so add the file first.
 
 **Save event** stores everything as **one undo step**. If something is missing or impossible, a red box says what and where (for example `Page 1, command 2, text: Too small`, or a transfer to a cell outside the map), and nothing is changed until you fix it. **Cancel** or Escape leaves the event as it was, and asks first if you changed something. Saving the project (Ctrl+S) waits until you have saved or cancelled the event.
 
@@ -66,7 +66,7 @@ Events are stored as JSON, and **Events (JSON)** in the **Properties** panel, fo
    - everything is accepted, and the whole list is replaced in **one undo step**; or
    - a red box lists up to three problems with their location (for example `events.0.pages.0.commands.0.text: Too small`). Nothing changes until it is fixed.
 
-Rules the editor enforces: valid JSON; every field has the right type and range; **unknown fields are rejected** (so a typo like `"triger"` is caught instead of being silently ignored); event ids are unique on the map; events sit inside the map; any `TransferPlayer` targets a map and cell that exist; items and actors exist in the database.
+Rules the editor enforces: valid JSON; every field has the right type and range; **unknown fields are rejected** (so a typo like `"triger"` is caught instead of being silently ignored); event ids are unique on the map; events sit inside the map; any `TransferPlayer` targets a map and cell that exist; items, actors and enemies exist in the database.
 
 The rest of this page describes the parts of an event and shows them as JSON. The forms have the same fields under the same names, written as words (`TransferPlayer` is **Transfer player**).
 
@@ -120,7 +120,7 @@ The rest of this page describes the parts of an event and shows them as JSON. Th
 | `autorun`  | Immediately, whenever nothing else is running, and **again and again** until the page stops being eligible                                       | Opening cutscenes, forced scenes       |
 | `parallel` | Runs in the background every tick, alongside everything else, and restarts when it finishes                                                      | Ambient effects and timers             |
 
-A **parallel** page cannot show messages or ask questions: the player could never answer them. Set a switch there and let an autorun page do the talking.
+A **parallel** page cannot show messages, ask questions or start battles: the player could never answer them. Set a switch there and let an autorun page do the talking.
 
 > **Autorun warning:** an autorun page keeps starting until it is no longer eligible, and the player cannot move while it runs. **Always** end an autorun page by setting a switch that a condition on that page checks (see the cutscene recipe), or the game will be stuck.
 
@@ -298,6 +298,22 @@ An actor joins the end of the party or leaves it. The first time, they come at t
 ```
 
 Restores HP and MP. Everyone is healed unless `actorId` names one party member, and fully unless `amount` says how much. `restore` is `all` (HP and MP, the default), `hp` or `mp`.
+
+### StartBattle
+
+```json
+[
+  {
+    "command": "StartBattle",
+    "enemyIds": [1, 1, 2],
+    "canFlee": false,
+    "win": [{ "command": "ShowText", "text": "The road is free again." }],
+    "lose": [{ "command": "TransferPlayer", "mapId": 1, "x": 5, "y": 5 }, { "command": "Heal" }]
+  }
+]
+```
+
+Starts a battle against 1 to 6 enemies from the [database](database.md#enemies), then runs the commands under `win`, `lose` or `flee` and goes on with what comes after. With an **empty `lose`, losing is game over**. `canFlee` is true unless you say otherwise. Everything about it is on its own page: [Battles](battles.md).
 
 ## Recipes
 

@@ -52,6 +52,7 @@ test/map-view.e2e.ts          tools, zoom, overlays, panning
 test/map-management.e2e.ts    maps and layers
 test/properties-panel.e2e.ts  map properties, game start, events JSON
 test/events.e2e.ts            the Events tool, the event editor, naming switches and variables, a phone
+test/battles.e2e.ts           battles: won and lost in an exported game, built by hand and fled from, a phone
 test/undo-redo.e2e.ts         undo, redo, shortcuts, the unsaved marker
 test/database.e2e.ts          the schema-driven data grid
 test/assets.e2e.ts            the asset browser and uploads

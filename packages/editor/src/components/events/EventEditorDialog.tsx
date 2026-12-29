@@ -299,6 +299,7 @@ const Editor = ({ map, stored }: { map: Tilemap; stored: MapEvent | undefined })
         maps,
         items: database.items,
         actors: database.actors,
+        enemies: database.enemies,
       },
       known: {
         switch: knownIds(switches, collectIds(used, 'switchId')),

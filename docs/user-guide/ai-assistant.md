@@ -61,7 +61,7 @@ It can work with every part of RPG Studio:
 
 For bigger jobs it shows a **plan** at the top of the chat. It keeps a summary of your game's story and rules in the project's **Design notes** (in the **Properties** panel), which you can read and change.
 
-It is bound by the same [limitations](current-limitations.md) as you are; for example, there is no battle system to use yet.
+It is bound by the same [limitations](current-limitations.md) as you are; for example, weapons and armor do nothing yet.
 
 ## Following along
 

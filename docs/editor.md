@@ -264,7 +264,7 @@ group. While it is open, `MasterLayout` keeps Ctrl+S and undo/redo from acting o
 Forms come from the schemas. `schemaForm.ts` (pure) reads `LeafCommandSchema`, `ConditionSchema`, `EventPageSchema` and
 `EventGraphicSchema` into `FormField`s (built on `describeField` from the database editor) and makes blank commands, labels and
 summaries; `SchemaFields.tsx` draws them, with pickers for `switchId`, `variableId`, `mapId` and the `name` of a `Play…` command, and a
-JSON field for anything it has no control for. `CommandList.tsx` is recursive: `branchesOf` lists the command lists inside a command, and `Choices` is the only command it knows by name (for its options).
+JSON field for anything it has no control for. `CommandList.tsx` is recursive: `branchesOf` lists the command lists inside a command, and `Choices` is the only command it knows by name (for its options). A label can say what an empty list means, as for a lost battle.
 
 ### Map canvas
 

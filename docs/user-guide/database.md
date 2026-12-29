@@ -12,7 +12,7 @@ The **Database** tab holds the data behind your game's characters and items, one
 
 The number in each tab's label is how many rows it has. Every row has a numeric **id** that is unique within its table and is what other data refers to (an actor's `classId`, the party's actor ids, an enemy's drop `itemId`, …).
 
-> **Status:** the database is fully editable and validated, and the engine uses the starting party's actor and its class for the player and for stat growth. [Events](events.md#changeitems) give, take and check items, and change the party. Battles, menus, shops and inventory screens are **not built yet**, so skills, enemies and what items do when used are data waiting for those systems or for your own plugins. See [Current Limitations](current-limitations.md).
+> **Status:** the database is fully editable and validated. [Events](events.md) give, take and check items and change the party, and [battles](battles.md) use the stats of actors, classes and enemies, skills, and consumable items. **Not used yet:** weapons and armor, `statBonuses`, `element`, `price`, `icon` and `face`. See [Current Limitations](current-limitations.md).
 
 ## Editing
 
@@ -45,15 +45,15 @@ The seven **stats** are `maxHp`, `maxMp`, `attack`, `defense`, `magic`, `speed` 
 
 ### Items
 
-`kind` is `consumable`, `weapon`, `armor` or `key`. `price` is gold. `effects` is a list such as `{ "type": "recoverHp", "value": 50 }`; the effect types are `recoverHp`, `recoverMp` and `damageHp`. `statBonuses` lists stats the item adds while equipped, for example `{ "attack": 5 }`.
+`kind` is `consumable`, `weapon`, `armor` or `key`. `price` is gold. `effects` is a list such as `{ "type": "recoverHp", "value": 50 }`; the effect types are `recoverHp`, `recoverMp` and `damageHp`. Consumables with effects can be used in [battles](battles.md). `statBonuses` lists stats the item is to add while equipped (not built yet), for example `{ "attack": 5 }`.
 
 ### Skills
 
-`mpCost`, a `target` (`self`, `ally`, `allAllies`, `enemy`, `allEnemies`), an `element` (`none`, `fire`, `ice`, `lightning`, `earth`, `light`, `dark`) and `effects` (same shapes as items).
+`mpCost`, a `target` (`self`, `ally`, `allAllies`, `enemy`, `allEnemies`), an `element` (`none`, `fire`, `ice`, `lightning`, `earth`, `light`, `dark`) and `effects` (same shapes as items). For an enemy's skill, `enemy` means the party.
 
 ### Enemies
 
-`stats` (same seven), optional `sprite`, `experience` and `gold` rewards, `skillIds`, and `drops`: a list of `{ "itemId": 1, "chance": 0.25 }` where `chance` runs from 0 to 1.
+`stats` (same seven), optional `sprite`, `experience` and `gold` rewards, `skillIds`, and `drops`: a list of `{ "itemId": 1, "chance": 0.25 }` where `chance` runs from 0 to 1. [Battles](battles.md) explains how all of this is used.
 
 ## Switches and variables
 

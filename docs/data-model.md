@@ -10,7 +10,7 @@ disagree, the schema wins; fix the doc (and `pnpm test` will often tell you).
 - **`z.strictObject` everywhere.** An unknown field is a validation error, never silently
   dropped. This is what catches fields an AI model invented.
 - **Types are inferred.** `type Actor = z.infer<typeof ActorSchema>`. Never write a parallel
-  interface. (The exceptions are the recursive `ConditionalBranchCommand` and `ChoicesCommand`; see
+  interface. (The exceptions are the recursive `ConditionalBranchCommand`, `ChoicesCommand` and `StartBattleCommand`; see
   [decisions.md](decisions.md#adr-004-one-explicit-recursive-type-for-event-commands).)
 - **Defaults live in the schema.** `.default(...)` fields are optional in input, present in
   output. Action payload types are _output_ types, so construct fixtures with `Schema.parse`.
@@ -88,6 +88,7 @@ data }`. `data` is row-major with exactly `width × height` entries. Tile id `0`
 | `Wait`                                      | `frames` (1–36000)                                                                     | Blocks exactly that many ticks                                         |
 | `ConditionalBranch`                         | `condition`, `then: Command[]`, `else: Command[]` (default `[]`)                       | Recursive                                                              |
 | `Choices`                                   | `options: {text (1–64), commands}[]` (2–6), `text?`, `face?`, `cancelOption?` (from 1) | Recursive. Blocks until an option is picked; `cancelOption` must exist |
+| `StartBattle`                               | `enemyIds` (1–6), `canFlee` (default true), `win[]`, `lose[]`, `flee[]`                | Recursive. An empty `lose` is game over: the game starts again         |
 | `ChangeItems`                               | `operation` (`give take`, default `give`), `itemId`, `count` (1–99, default 1)         | Kept between 0 and 99                                                  |
 | `ChangeGold`                                | `operation` (`give take`, default `give`), `amount`                                    | Kept between 0 and 9,999,999                                           |
 | `ChangeParty`                               | `operation` (`add remove`, default `add`), `actorId`                                   | The last member stays; who left keeps their level                      |
@@ -98,7 +99,7 @@ data }`. `data` is row-major with exactly `width × height` entries. Tile id `0`
 `{type:'item', itemId, count (default 1)}` (carries at least that many) or
 `{type:'gold', amount}` (has at least that much).
 
-`flattenCommands(commands)` (core) walks every nested list (`nestedCommands(command)`: both arms of a branch, what follows each choice); use it whenever you need
+`flattenCommands(commands)` (core) walks every nested list (`nestedCommands(command)`: both arms of a branch, what follows each choice, each end of a battle); use it whenever you need
 "every command in this list" (e.g. reference checks).
 
 ### Pages and map events
@@ -114,7 +115,7 @@ means the event is inert and invisible.
 `compileCommands` / `decompileCommands` convert to `[code, ...params]` tuples and back,
 losslessly (`decompile` re-validates). Codes: `ShowText 101`, `Choices 102`, `ConditionalBranch 111`,
 `SetSwitch 121`, `SetVariable 122`, `ChangeGold 125`, `ChangeItems 126`, `ChangeParty 129`, `TransferPlayer 201`, `Wait 230`, `PlayBGM 241`,
-`PlayBGS 245`, `PlayME 249`, `PlaySE 250`, `Heal 314`. Nested branch arms are nested arrays. The engine
+`PlayBGS 245`, `PlayME 249`, `PlaySE 250`, `StartBattle 301`, `Heal 314`. Nested branch arms are nested arrays. The engine
 interprets the semantic form directly today; the compact form is for size-sensitive
 shipping and tooling.
 
@@ -132,7 +133,7 @@ shipping and tooling.
 unique map ids; start map exists and start cell is inside it; every starting-party id is an
 actor; every actor's class exists; every class-learned skill exists; every enemy skill and
 dropped item exists; every `TransferPlayer` (including inside branches) targets an existing
-map and an in-bounds cell; every item and actor named by a command or condition exists. Table-level uniqueness is checked by `DatabaseSchema`.
+map and an in-bounds cell; every item, actor and enemy named by a command or condition exists. Table-level uniqueness is checked by `DatabaseSchema`.
 
 ### Files on disk (`project/files.ts`)
 
@@ -167,7 +168,7 @@ name, files: AssetPath[], plugins: PluginId[] }`. The player reads it to learn w
 
 `SaveStateSchema` (version `1`): `projectName`, `tick`, `rngState` (uint32), `mapId`,
 `player {x, y, direction}`, `entities [{eventId, x, y, direction}]`, `party
-[{actorId, level, experience, hp, mp}]`, `reserve` (members who left, same shape, default `[]`), and `switches`, `variables`, `inventory` as
+[{actorId, level, experience, hp, mp}]` (`experience` counts from the current level), `reserve` (members who left, same shape, default `[]`), and `switches`, `variables`, `inventory` as
 `Record<"<id>", value>` (ids are decimal strings because JSON keys are strings), plus `gold`.
 Saved mid-step, the player's position is the **destination** tile. Saves do not capture a
 running event, so saving is refused while one runs. `game.restore` validates the schema and

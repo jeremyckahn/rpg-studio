@@ -23,6 +23,7 @@ src/game/types.ts            GameInput, GameState, Runtime, AudioPort, GameEvent
 src/game/game.ts             createGame: state, loadMap, tick, serialize/restore, snapshot
 src/game/interpreter.ts      event command execution (messages, waits, branches, audio…)
 src/game/inventory.ts        changeItems and changeGold, with their limits
+src/game/battle/             rules (the arithmetic), battle (the flow of a fight), types
 src/game/menu.ts             the cursor of a list of choices, moved by ticks of input
 src/game/party.ts            stat growth, createPartyMember, joining and leaving, the leader's sprite
 src/game/clock.ts            fixed-step clock for frame-time → ticks
@@ -31,7 +32,7 @@ src/plugins/host.ts          engine-side plugin manager (ecs + audio capabilitie
 src/renderer/*               PixiJS: pixelArt, viewport, characters, tilemapPlan, tilemap,
                              textures, sprites, gameRenderer
 src/audio/*                  manager (tiers), unlock, pixiSoundBackend
-src/player/*                 main (startPlayer), bundle (loadGameBundle), input, gamepad, touchControls, messageBox, choiceBox
+src/player/*                 main (startPlayer), bundle (loadGameBundle), input, gamepad, touchControls, messageBox, choiceBox, battleBox, optionList
 ```
 
 ## 2. The simulation
@@ -48,15 +49,15 @@ exactly, including their serialised saves (tests assert it).
 `project` must already be a validated `Project`. (`createHeadlessGame` validates untrusted
 JSON for you.) `Game`:
 
-| Member                                           | Purpose                                                                                                        |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `tick(input?)`                                   | Advance exactly one tick                                                                                       |
-| `state`                                          | Read-only view of `GameState` (renderers and tools read it; never write)                                       |
-| `world`                                          | The miniplex `World<Entity>`                                                                                   |
-| `bus`                                            | `EventBus<GameEventMap>` for notifications                                                                     |
-| `addSystem(fn)`                                  | Register a per-tick system that runs after the built-ins; returns a remover                                    |
-| `canSave()` / `serialize()` / `restore(unknown)` | Save games (§5)                                                                                                |
-| `snapshot()`                                     | Plain-data summary: tick, map, player, switches, variables, message, choices, eventRunning, gold, items, party |
+| Member                                           | Purpose                                                                                                                |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `tick(input?)`                                   | Advance exactly one tick                                                                                               |
+| `state`                                          | Read-only view of `GameState` (renderers and tools read it; never write)                                               |
+| `world`                                          | The miniplex `World<Entity>`                                                                                           |
+| `bus`                                            | `EventBus<GameEventMap>` for notifications                                                                             |
+| `addSystem(fn)`                                  | Register a per-tick system that runs after the built-ins; returns a remover                                            |
+| `canSave()` / `serialize()` / `restore(unknown)` | Save games (§5)                                                                                                        |
+| `snapshot()`                                     | Plain-data summary: tick, map, player, switches, variables, message, choices, battle, eventRunning, gold, items, party |
 
 `GameInput` is `{ direction: Direction | null, confirm: boolean, cancel?: boolean }`. `confirm` and `cancel` are **true only
 on the tick of the press** (an edge); `direction` is "held this tick".
@@ -103,6 +104,10 @@ events become entities on every `loadMap`. Add/remove components with
   picking an option pushes its commands and continues on the same tick, like closing a message.
 - **Menus** (`game/menu.ts`): `stepMenu(menu, input)` moves a cursor once per press, repeats while a direction is held, and
   ignores a direction held since before the menu opened.
+- **Battles** (`game/battle`): `StartBattle` puts a `Battle` in `state.battle` and the interpreter calls its `step(input)` every tick until
+  it returns `win`, `lose` or `flee`. Inside, a queue of steps runs up to the next line to show or menu to answer. The rules are pure
+  functions of numbers and an `Rng` (`rules.ts`). HP and MP are copied out of the party at the start and back at the end. Losing
+  without a `lose` branch calls `runtime.restart()`, which resets the state but not the clock or the RNG, and emits `gameOver`.
 - **Items, gold and party:** use `changeItems`, `changeGold`, `addMember` and `removeMember`; they keep the limits, mark pages dirty
   and emit. Members who leave wait in `state.reserve`.
 - **Starting events:** `touch` (the player _arrived_ on a non-solid event's tile, or _bumped_
@@ -124,8 +129,8 @@ unvalidated data; `ProjectSchema` rejects such transfers).
 
 ### Notifications (`GameEventMap`)
 
-`message`, `messageClosed`, `choices`, `choiceMoved`, `choicesClosed`, `mapLoaded`, `eventStarted`, `eventFinished`, `switchChanged`,
-`variableChanged`, `itemsChanged`, `goldChanged`, `partyChanged`, `stepped`, `loaded`. Used by the message and choice boxes and available to plugins
+`message`, `messageClosed`, `choices`, `choiceMoved`, `choicesClosed`, `battleStarted`, `battleChanged`, `battleMessage`, `battleEnded`, `gameOver`, `mapLoaded`, `eventStarted`, `eventFinished`, `switchChanged`,
+`variableChanged`, `itemsChanged`, `goldChanged`, `partyChanged`, `stepped`, `loaded`. Used by the message, choice and battle boxes and available to plugins
 via the engine host.
 
 ## 3. Save games
@@ -147,6 +152,8 @@ h.step('up') // exactly one tile, then settle
 h.hold('left', 30)
 h.pressConfirm()
 h.choose(1) // moves the cursor of the open question to the second option and picks it
+h.battleOption('Attack') // the line with that label in the open battle menu
+h.fight('skills') // plays the battle on by a tactic; returns 'win', 'lose', 'flee' or null
 h.walkTo({ x: 12, y: 4 }) // A*, routes around walls and solid events; reports why it stopped
 h.messages() // every message shown so far
 h.audio.calls() // what the audio port was asked to play
@@ -212,7 +219,7 @@ the browser refused before the first gesture. An end-to-end test checks that mus
 `createPlayerSession({ root, project, plugins?, listFiles, textures, soundBackend, keyTarget?, unlockTarget?, touchControls?, seed?, startPaused?, onError? })`
 is what actually runs a game, and the editor's live preview uses it too ([ADR-027](decisions.md#adr-027-the-live-preview-runs-in-process-from-the-same-player-session-as-an-export)).
 It builds, in order: audio manager + unlock → `createGame` → engine plugin manager → renderer →
-message and choice boxes (DOM overlays; text is set via `textContent`, never HTML) → keyboard and gamepad input (plus touch controls) →
+message, choice and battle boxes (DOM overlays; text is set via `textContent`, never HTML) → keyboard and gamepad input (plus touch controls) →
 `app.ticker` loop through `createFixedStepClock`. It throws if it cannot start. Everything environmental is a
 parameter (`fetch` and `window` appear only as defaults), so it runs an exported game and an in-memory project alike.
 It returns a `PlayerSession`:

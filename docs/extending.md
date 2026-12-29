@@ -58,7 +58,7 @@ A table touches several enumerations, all of which are deliberate single sources
 4. The event editor needs nothing: its menu entry, form and one-line summary come from the schema
    (`editor/src/components/events/schemaForm.ts`). Optionally add a nicer summary to `describeCommand`, useful starting values to
    `blankCommand`, a label to `LABELS` in `SchemaFields.tsx`, or a picker in its `Field`.
-   A command that holds other commands needs more: a head schema and an explicit type beside `ChoicesCommand`, a case in `nestedCommands`
+   A command that holds other commands needs more: a head schema and an explicit type beside `ChoicesCommand` and `StartBattleCommand`, a case in `nestedCommands`
    (`core/src/events/walk.ts`) and one in `branchesOf` (`schemaForm.ts`).
 5. If it references other project data, dangling references must be rejected: `itemId` and `actorId` fields already are; for anything else extend `validateProject`.
 6. Docs: the command table **and** the compact-code list in `data-model.md` §5 (the docs test checks both). Tests: schema accept/reject (`core/test/schemas.test.ts`), compact

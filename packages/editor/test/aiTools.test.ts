@@ -2,6 +2,7 @@ import {
   DATABASE_RECORD_SCHEMAS,
   DATABASE_TABLES,
   type Project,
+  EnemySchema,
   ProjectSchema,
   createDefaultTilesetPng,
   decodePng,
@@ -628,6 +629,35 @@ describe('checkProject', () => {
     expect(
       check((project) => withEvent(project, page({ command: 'ChangeItems', itemId: 1 }))),
     ).toBe('')
+  })
+
+  it('counts what enemies drop as given, and finds battles in the background', () => {
+    const battle = { command: 'StartBattle', enemyIds: [1] }
+    const stats = { maxHp: 9, maxMp: 0, attack: 1, defense: 0, magic: 0, speed: 1, luck: 0 }
+    const withBat = (project: Project, chance: number): Project => ({
+      ...project,
+      database: {
+        ...project.database,
+        enemies: EnemySchema.array().parse([
+          { id: 1, name: 'Bat', stats, drops: [{ itemId: 1, chance }] },
+        ]),
+      },
+    })
+    const branch = {
+      command: 'ConditionalBranch',
+      condition: { type: 'item', itemId: 1 },
+      then: [],
+    }
+    const page = { commands: [battle, branch] }
+    expect(check((project) => withEvent(withBat(project, 0.5), page))).toBe('')
+    expect(check((project) => withEvent(withBat(project, 0), page))).toMatch(
+      /nothing ever gives it/,
+    )
+    expect(
+      check((project) =>
+        withEvent(withBat(project, 0.5), { trigger: 'parallel', commands: [battle] }),
+      ),
+    ).toMatch(/StartBattle in a parallel page/)
   })
 
   it('finds places the player is stuck in or cannot get to', () => {

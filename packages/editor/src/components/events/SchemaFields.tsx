@@ -1,5 +1,7 @@
-import { MenuItem, Stack, TextField } from '@mui/material'
-import { type ChoiceOption, type Condition } from '@rpgstudio/core'
+import AddIcon from '@mui/icons-material/Add'
+import DeleteIcon from '@mui/icons-material/Delete'
+import { Button, IconButton, MenuItem, Stack, TextField } from '@mui/material'
+import { type ChoiceOption, type Condition, MAX_BATTLE_ENEMIES } from '@rpgstudio/core'
 import { type ReactNode, useState } from 'react'
 
 import { soundNames } from '../assetNames.ts'
@@ -29,6 +31,7 @@ const LABELS: Readonly<Record<string, string>> = {
   itemId: 'Item',
   actorId: 'Actor',
   cancelOption: 'Cancel button',
+  canFlee: 'The party can flee',
 }
 const CHOICES: Readonly<Record<string, string>> = {
   action: 'Action button',
@@ -37,6 +40,8 @@ const CHOICES: Readonly<Record<string, string>> = {
   hp: 'HP',
   mp: 'MP',
 }
+/** Settings that read better as Yes and No than as On and Off. */
+const YES_NO: ReadonlySet<string> = new Set(['solid', 'canFlee'])
 /** What leaving out an optional number means, by command and field. */
 const WHEN_BLANK: Readonly<Record<string, string>> = { 'Heal.amount': 'Empty heals fully' }
 const labelOf = (field: string): string => LABELS[field] ?? humanize(field)
@@ -208,7 +213,7 @@ const MapPicker = ({ value, onChange }: { value: number; onChange: (id: number) 
   )
 }
 
-/** Picks an item or an actor of the database. */
+/** Picks a record of the database. */
 const RecordPicker = ({
   table,
   label,
@@ -216,7 +221,7 @@ const RecordPicker = ({
   onChange,
   none,
 }: {
-  table: 'items' | 'actors'
+  table: 'items' | 'actors' | 'enemies'
   label: string
   value: number | undefined
   onChange: (id: number | undefined) => void
@@ -245,6 +250,52 @@ const RecordPicker = ({
     </Select>
   )
 }
+
+/** The enemies of a battle, one picker for each. */
+const EnemyPicker = ({
+  ids,
+  onChange,
+}: {
+  ids: readonly number[]
+  onChange: (ids: readonly number[]) => void
+}) => (
+  <Stack spacing={1} sx={{ flexBasis: '100%' }}>
+    {ids.map((id, index) => (
+      <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+        <RecordPicker
+          table="enemies"
+          label={`Enemy ${index + 1}`}
+          value={id}
+          none={undefined}
+          onChange={(next) => {
+            if (next !== undefined) onChange(ids.toSpliced(index, 1, next))
+          }}
+        />
+        <IconButton
+          size="small"
+          aria-label={`Delete enemy ${index + 1}`}
+          disabled={ids.length === 1}
+          onClick={() => {
+            onChange(ids.toSpliced(index, 1))
+          }}
+        >
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+    ))}
+    <Button
+      size="small"
+      startIcon={<AddIcon />}
+      disabled={ids.length >= MAX_BATTLE_ENEMIES}
+      onClick={() => {
+        onChange([...ids, ...ids.slice(-1)])
+      }}
+      sx={{ alignSelf: 'flex-start' }}
+    >
+      Add enemy
+    </Button>
+  </Stack>
+)
 
 /** Which of a question's options the cancel button stands for. */
 const CancelPicker = ({
@@ -337,6 +388,9 @@ const Field = ({
       />
     )
   }
+  if (field.field === 'enemyIds') {
+    return <EnemyPicker ids={value as readonly number[]} onChange={onChange} />
+  }
   if (field.field === 'cancelOption') {
     return (
       <CancelPicker
@@ -379,8 +433,8 @@ const Field = ({
             onChange(next === 'true')
           }}
         >
-          <MenuItem value="true">{field.field === 'solid' ? 'Yes' : 'On'}</MenuItem>
-          <MenuItem value="false">{field.field === 'solid' ? 'No' : 'Off'}</MenuItem>
+          <MenuItem value="true">{YES_NO.has(field.field) ? 'Yes' : 'On'}</MenuItem>
+          <MenuItem value="false">{YES_NO.has(field.field) ? 'No' : 'Off'}</MenuItem>
         </Select>
       )
     case 'enum':

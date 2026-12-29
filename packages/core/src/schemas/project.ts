@@ -94,14 +94,15 @@ const ProjectShapeSchema = z.strictObject({
 /** The database records a command or condition names, so a missing one can be reported. */
 const referencesOf = (
   source: Condition | EventCommand,
-): readonly { readonly table: 'actors' | 'items'; readonly id: number }[] => [
+): readonly { readonly table: 'actors' | 'items' | 'enemies'; readonly id: number }[] => [
   ...('itemId' in source ? [{ table: 'items' as const, id: source.itemId }] : []),
   ...('actorId' in source && source.actorId !== undefined
     ? [{ table: 'actors' as const, id: source.actorId }]
     : []),
+  ...('enemyIds' in source ? source.enemyIds.map((id) => ({ table: 'enemies' as const, id })) : []),
   ...('condition' in source ? referencesOf(source.condition) : []),
 ]
-const RECORD_NAMES = { actors: 'actor', items: 'item' } as const
+const RECORD_NAMES = { actors: 'actor', items: 'item', enemies: 'enemy' } as const
 
 const validateProject = ({
   meta,

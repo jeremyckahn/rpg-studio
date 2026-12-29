@@ -13,6 +13,7 @@ import {
 import { z } from 'zod'
 
 import { NO_INPUT, TICKS_PER_SECOND } from '../game/types.ts'
+import { TACTICS } from './fight.ts'
 import { type HeadlessGame, createHeadlessGame } from './harness.ts'
 
 const Cell = z.int().min(0)
@@ -54,6 +55,15 @@ export const PlaytestStepSchema = z.discriminatedUnion('do', [
     .describe(
       'Confirms messages until the event asks a question, then picks the option with this text',
     ),
+  z
+    .strictObject({
+      do: z.literal('fight'),
+      tactic: z.enum(TACTICS).default('attack'),
+      result: z.enum(['win', 'lose', 'flee']).optional(),
+    })
+    .describe(
+      'Confirms messages until a battle starts, then plays it to the end by one rule: attack, skills (the strongest that MP allows), defend (to lose on purpose) or flee. Fails unless it ends with result',
+    ),
   z.strictObject({
     do: z.literal('wait'),
     ticks: z
@@ -72,6 +82,7 @@ export const PlaytestStepSchema = z.discriminatedUnion('do', [
       variables: z.record(IdKey, z.int()).optional(),
       items: ItemCounts.optional(),
       gold: z.int().min(0).optional(),
+      levels: z.record(IdKey, z.int().min(1)).optional().describe('Actor id to level'),
       party: z.array(IdSchema).optional().describe('Exactly these actor ids, the leader first'),
       message: z.string().min(1).optional().describe('Text some message so far must contain'),
       eventRunning: z.boolean().optional(),
@@ -115,10 +126,10 @@ type Outcome = string | undefined
 const listOptions = (options: readonly string[]): string =>
   options.map((option) => `"${option}"`).join(', ')
 
-/** Ticks until the event in control ends or asks a question, pressing confirm at each message. */
+/** Ticks until the event in control ends, asks a question or starts a battle, pressing confirm at each message. */
 const runEvent = (headless: HeadlessGame): Outcome => {
   const { game } = headless
-  for (let ticks = 0; game.state.foreground && !game.state.choices; ticks++) {
+  for (let ticks = 0; game.state.foreground && !game.state.choices && !game.state.battle; ticks++) {
     if (ticks > EVENT_LIMIT) return 'the event is still running after a minute; is it stuck?'
     // Alternate, because a press is one tick long and a held button does not count twice.
     game.tick({ direction: null, confirm: game.state.message !== null && ticks % 2 === 1 })
@@ -128,7 +139,8 @@ const runEvent = (headless: HeadlessGame): Outcome => {
 
 const finishEvent = (headless: HeadlessGame): Outcome => {
   const stuck = runEvent(headless)
-  const { choices } = headless.game.state
+  const { choices, battle } = headless.game.state
+  if (battle) return 'a battle has started; use fight first'
   return choices
     ? `the event asks to choose between ${listOptions(choices.options)}; use choose first`
     : stuck
@@ -137,7 +149,8 @@ const finishEvent = (headless: HeadlessGame): Outcome => {
 const choose = (headless: HeadlessGame, option: string): Outcome => {
   const stuck = runEvent(headless)
   if (stuck !== undefined) return stuck
-  const { choices } = headless.game.state
+  const { choices, battle } = headless.game.state
+  if (battle) return 'a battle has started; use fight first'
   if (!choices) return 'no event is asking anything'
   const index = choices.options.indexOf(option)
   if (index === -1) {
@@ -145,6 +158,20 @@ const choose = (headless: HeadlessGame, option: string): Outcome => {
   }
   headless.choose(index)
   return undefined
+}
+
+const fightBattle = (
+  headless: HeadlessGame,
+  { tactic, result }: Extract<PlaytestStep, { do: 'fight' }>,
+): Outcome => {
+  const stuck = runEvent(headless)
+  if (stuck !== undefined) return stuck
+  if (!headless.game.state.battle) return 'no battle starts'
+  const ended = headless.fight(tactic)
+  if (ended === null) return 'the battle is still on after ten minutes; can anybody win it?'
+  return result === undefined || result === ended
+    ? undefined
+    : `the battle ended with ${ended}, not ${result}`
 }
 
 const describeWalk = (headless: HeadlessGame, to: Point, reason: string | undefined): string =>
@@ -239,6 +266,10 @@ const check = (
     ...(step.gold === undefined || same(step.gold, now.gold)
       ? []
       : [`gold is ${now.gold}, not ${step.gold}`]),
+    ...Object.entries(step.levels ?? {}).flatMap(([id, wanted]) => {
+      const level = headless.game.state.party.find((row) => row.actorId === Number(id))?.level
+      return level === wanted ? [] : [`actor ${id} is at level ${level ?? 'none'}, not ${wanted}`]
+    }),
     ...(step.party === undefined || step.party.join() === now.party.join()
       ? []
       : [`the party is ${now.party.join(', ')}, not ${step.party.join(', ')}`]),
@@ -349,6 +380,25 @@ export const runPlaytest = (
     note(`Party: ${actorIds.map((id) => nameOf('actors', id)).join(', ')}`)
   })
 
+  game.bus.on('battleStarted', ({ party, enemies }) => {
+    noteAudio()
+    const names = (side: typeof party): string => side.map(({ name }) => name).join(', ')
+    note(`Battle: ${names(party)} against ${names(enemies)}`)
+  })
+  game.bus.on('battleMessage', ({ text }) => {
+    note(`  ${text}`)
+  })
+  game.bus.on('battleEnded', ({ result }) => {
+    const left = game.state.party.map(
+      (member) =>
+        `${nameOf('actors', member.actorId)} level ${member.level}, ${member.hp} HP, ${member.mp} MP`,
+    )
+    note(`Battle ends: ${result}. ${left.join('; ')}`)
+  })
+  game.bus.on('gameOver', () => {
+    note('Game over: the game starts again from the beginning')
+  })
+
   const run = (step: PlaytestStep): Outcome => {
     switch (step.do) {
       case 'walkTo': {
@@ -379,6 +429,8 @@ export const runPlaytest = (
         return finishEvent(headless)
       case 'choose':
         return choose(headless, step.option)
+      case 'fight':
+        return fightBattle(headless, step)
       case 'wait':
         headless.simulateTicks(step.ticks)
         return undefined

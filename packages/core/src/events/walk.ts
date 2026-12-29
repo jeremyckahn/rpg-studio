@@ -1,9 +1,17 @@
 import { type EventCommand } from '../schemas/event.ts'
 
-/** Every command in `commands`, descending into both arms of each branch. */
+/** The command lists directly inside a command: the arms of a branch, what follows each choice. */
+export const nestedCommands = (command: EventCommand): readonly (readonly EventCommand[])[] => {
+  switch (command.command) {
+    case 'ConditionalBranch':
+      return [command.then, command.else]
+    case 'Choices':
+      return command.options.map((option) => option.commands)
+    default:
+      return []
+  }
+}
+
+/** Every command in `commands`, descending into every nested list. */
 export const flattenCommands = (commands: readonly EventCommand[]): EventCommand[] =>
-  commands.flatMap((command) =>
-    command.command === 'ConditionalBranch'
-      ? [command, ...flattenCommands(command.then), ...flattenCommands(command.else)]
-      : [command],
-  )
+  commands.flatMap((command) => [command, ...nestedCommands(command).flatMap(flattenCommands)])

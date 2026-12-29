@@ -1,5 +1,5 @@
 import { MenuItem, Stack, TextField } from '@mui/material'
-import { type Condition } from '@rpgstudio/core'
+import { type ChoiceOption, type Condition } from '@rpgstudio/core'
 import { type ReactNode, useState } from 'react'
 
 import { soundNames } from '../assetNames.ts'
@@ -14,6 +14,7 @@ import {
   conditionFields,
   humanize,
   nextFreeId,
+  recordTable,
   setField,
 } from './schemaForm.ts'
 
@@ -25,11 +26,19 @@ const LABELS: Readonly<Record<string, string>> = {
   solid: 'Solid (blocks walking)',
   equals: 'Is',
   frames: 'Frames (60 = 1 second)',
+  itemId: 'Item',
+  actorId: 'Actor',
+  cancelOption: 'Cancel button',
 }
 const CHOICES: Readonly<Record<string, string>> = {
   action: 'Action button',
   touch: 'Player touch',
+  all: 'HP and MP',
+  hp: 'HP',
+  mp: 'MP',
 }
+/** What leaving out an optional number means, by command and field. */
+const WHEN_BLANK: Readonly<Record<string, string>> = { 'Heal.amount': 'Empty heals fully' }
 const labelOf = (field: string): string => LABELS[field] ?? humanize(field)
 const choiceOf = (option: string): string =>
   CHOICES[option] ?? (/^\w/.test(option) ? humanize(option) : option)
@@ -199,6 +208,70 @@ const MapPicker = ({ value, onChange }: { value: number; onChange: (id: number) 
   )
 }
 
+/** Picks an item or an actor of the database. */
+const RecordPicker = ({
+  table,
+  label,
+  value,
+  onChange,
+  none,
+}: {
+  table: 'items' | 'actors'
+  label: string
+  value: number | undefined
+  onChange: (id: number | undefined) => void
+  /** What leaving the field out means, when that is allowed. */
+  none: string | undefined
+}) => {
+  const records = useEventForm().names[table]
+  return (
+    <Select
+      label={label}
+      value={value ?? ''}
+      helperText={records.length === 0 ? `Add ${table} to the database first` : undefined}
+      onChange={(id) => {
+        onChange(id === '' ? undefined : Number(id))
+      }}
+    >
+      {none === undefined ? null : <MenuItem value="">{none}</MenuItem>}
+      {records.map((record) => (
+        <MenuItem key={record.id} value={record.id}>
+          {`${record.id}. ${record.name}`}
+        </MenuItem>
+      ))}
+      {value === undefined || records.some((record) => record.id === value) ? null : (
+        <MenuItem value={value}>{`${value}. (missing)`}</MenuItem>
+      )}
+    </Select>
+  )
+}
+
+/** Which of a question's options the cancel button stands for. */
+const CancelPicker = ({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly ChoiceOption[]
+  value: number | undefined
+  onChange: (option: number | undefined) => void
+}) => (
+  <Select
+    label={labelOf('cancelOption')}
+    value={value ?? ''}
+    onChange={(option) => {
+      onChange(option === '' ? undefined : Number(option))
+    }}
+  >
+    <MenuItem value="">Does nothing</MenuItem>
+    {options.map((option, index) => (
+      <MenuItem key={index} value={index + 1}>
+        {`Picks ${option.text || `option ${index + 1}`}`}
+      </MenuItem>
+    ))}
+  </Select>
+)
+
 /** A field no form control fits, edited as JSON like a cell of the database. */
 const JsonField = ({
   label,
@@ -252,6 +325,27 @@ const Field = ({
     )
   }
   if (field.field === 'mapId') return <MapPicker value={value as number} onChange={onChange} />
+  const table = recordTable(field.field)
+  if (table) {
+    return (
+      <RecordPicker
+        table={table}
+        label={label}
+        value={value as number | undefined}
+        onChange={onChange}
+        none={field.omittable ? 'Everyone' : undefined}
+      />
+    )
+  }
+  if (field.field === 'cancelOption') {
+    return (
+      <CancelPicker
+        options={record.options as readonly ChoiceOption[]}
+        value={value as number | undefined}
+        onChange={onChange}
+      />
+    )
+  }
   const tier = field.field === 'name' ? audioTier(String(record.command)) : undefined
   if (tier) return <SoundPicker tier={tier} value={String(value)} onChange={onChange} />
 
@@ -265,8 +359,14 @@ const Field = ({
           value={value}
           min={field.min}
           max={size === undefined ? field.max : size - 1}
-          helperText={size === undefined ? undefined : `0 to ${size - 1}`}
-          onChange={onChange}
+          helperText={
+            size === undefined
+              ? WHEN_BLANK[`${String(record.command)}.${field.field}`]
+              : `0 to ${size - 1}`
+          }
+          onChange={(next) => {
+            onChange(field.omittable && Number.isNaN(next) ? undefined : next)
+          }}
         />
       )
     }
@@ -353,26 +453,29 @@ export const ConditionFields = ({
 }: {
   condition: Condition
   onChange: (next: Condition) => void
-}) => (
-  <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
-    <Select
-      label="Check"
-      value={condition.type}
-      onChange={(type) => {
-        onChange(blankCondition(type as Condition['type']))
-      }}
-    >
-      {CONDITION_TYPES.map((type) => (
-        <MenuItem key={type} value={type}>
-          {humanize(type)}
-        </MenuItem>
-      ))}
-    </Select>
-    <SchemaFields
-      key={condition.type}
-      fields={conditionFields(condition)}
-      record={condition}
-      onChange={onChange}
-    />
-  </Stack>
-)
+}) => {
+  const { names } = useEventForm()
+  return (
+    <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
+      <Select
+        label="Check"
+        value={condition.type}
+        onChange={(type) => {
+          onChange(blankCondition(type as Condition['type'], names))
+        }}
+      >
+        {CONDITION_TYPES.map((type) => (
+          <MenuItem key={type} value={type}>
+            {humanize(type)}
+          </MenuItem>
+        ))}
+      </Select>
+      <SchemaFields
+        key={condition.type}
+        fields={conditionFields(condition)}
+        record={condition}
+        onChange={onChange}
+      />
+    </Stack>
+  )
+}

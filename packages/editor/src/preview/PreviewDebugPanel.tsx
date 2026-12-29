@@ -77,6 +77,7 @@ const DebugBody = ({ controller }: { controller: PreviewController }) => {
         <Row name="Tile" value={`${info.player.x}, ${info.player.y}`} />
         <Row name="Facing" value={info.player.direction} />
         <Row name="Message" value={info.message ?? '—'} />
+        {info.choices ? <Row name="Choices" value={info.choices.join(' / ')} /> : null}
         <Row name="Event running" value={info.eventRunning ? 'yes' : 'no'} />
       </Section>
       <Section title="Party">

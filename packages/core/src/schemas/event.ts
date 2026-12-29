@@ -9,6 +9,10 @@ import { EventTriggerKindSchema } from './components.ts'
  * `events/compact.ts` translates to and from the compact runtime format.
  */
 
+/** The most of one item, and the most gold, a party can carry. */
+export const MAX_ITEM_COUNT = 99
+export const MAX_GOLD = 9_999_999
+
 export const ConditionSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('switch'),
@@ -20,6 +24,17 @@ export const ConditionSchema = z.discriminatedUnion('type', [
     variableId: IdSchema,
     comparator: z.enum(['==', '!=', '>', '>=', '<', '<=']),
     value: z.int(),
+  }),
+  /** The party carries at least `count` of the item. */
+  z.strictObject({
+    type: z.literal('item'),
+    itemId: IdSchema,
+    count: z.int().min(1).max(MAX_ITEM_COUNT).default(1),
+  }),
+  /** The party has at least `amount` gold. */
+  z.strictObject({
+    type: z.literal('gold'),
+    amount: z.int().min(1).max(MAX_GOLD),
   }),
 ])
 export type Condition = z.infer<typeof ConditionSchema>
@@ -41,7 +56,22 @@ export const ConditionalBranchHeadSchema = z.strictObject({
   condition: ConditionSchema,
 })
 
-/** Every command but the recursive one. The event editor builds its menu and forms from these options. */
+export const MIN_CHOICES = 2
+export const MAX_CHOICES = 6
+
+/** A question without its options, each of which holds a (recursive) command list. */
+export const ChoicesHeadSchema = z.strictObject({
+  command: z.literal('Choices'),
+  face: z.string().max(128).optional(),
+  /** Shown above the options. */
+  text: z.string().max(2000).optional(),
+  /** Which option (from 1) the cancel button picks. Without it, the player must choose. */
+  cancelOption: z.int().min(1).max(MAX_CHOICES).optional(),
+})
+
+const ChoiceTextSchema = z.string().min(1).max(64)
+
+/** Every command that holds no other commands. The event editor builds its menu and forms from these options. */
 export const LeafCommandSchema = z.discriminatedUnion('command', [
   z.strictObject({
     command: z.literal('ShowText'),
@@ -74,29 +104,74 @@ export const LeafCommandSchema = z.discriminatedUnion('command', [
     command: z.literal('Wait'),
     frames: z.int().min(1).max(36_000),
   }),
+  z.strictObject({
+    command: z.literal('ChangeItems'),
+    operation: z.enum(['give', 'take']).default('give'),
+    itemId: IdSchema,
+    count: z.int().min(1).max(MAX_ITEM_COUNT).default(1),
+  }),
+  z.strictObject({
+    command: z.literal('ChangeGold'),
+    operation: z.enum(['give', 'take']).default('give'),
+    amount: z.int().min(1).max(MAX_GOLD),
+  }),
+  z.strictObject({
+    command: z.literal('ChangeParty'),
+    operation: z.enum(['add', 'remove']).default('add'),
+    actorId: IdSchema,
+  }),
+  z.strictObject({
+    command: z.literal('Heal'),
+    /** One party member; everyone when left out. */
+    actorId: IdSchema.optional(),
+    restore: z.enum(['all', 'hp', 'mp']).default('all'),
+    /** How much; fully when left out. */
+    amount: z.int().min(1).max(999_999).optional(),
+  }),
 ])
 export type LeafCommand = z.infer<typeof LeafCommandSchema>
 
 /**
- * The one recursive node. TypeScript's declaration emit cannot spell out a
- * recursive Zod schema (it elides the type after a few levels), so the type of
- * this node alone is written out; everything else is inferred, and the
+ * The recursive nodes. TypeScript's declaration emit cannot spell out a
+ * recursive Zod schema (it elides the type after a few levels), so the types of
+ * these nodes alone are written out; everything else is inferred, and the
  * annotation on `EventCommandSchema` makes the compiler verify the two agree.
  */
 export type ConditionalBranchCommand = z.infer<typeof ConditionalBranchHeadSchema> & {
   then: EventCommand[]
   else: EventCommand[]
 }
-export type EventCommand = LeafCommand | ConditionalBranchCommand
+export interface ChoiceOption {
+  text: string
+  commands: EventCommand[]
+}
+export type ChoicesCommand = z.infer<typeof ChoicesHeadSchema> & { options: ChoiceOption[] }
+export type EventCommand = LeafCommand | ConditionalBranchCommand | ChoicesCommand
 
 const ConditionalBranchSchema = ConditionalBranchHeadSchema.extend({
   then: z.array(z.lazy((): z.ZodType<EventCommand> => EventCommandSchema)),
   else: z.array(z.lazy((): z.ZodType<EventCommand> => EventCommandSchema)).default([]),
 })
 
+const ChoicesSchema = ChoicesHeadSchema.extend({
+  options: z
+    .array(
+      z.strictObject({
+        text: ChoiceTextSchema,
+        commands: z.array(z.lazy((): z.ZodType<EventCommand> => EventCommandSchema)).default([]),
+      }),
+    )
+    .min(MIN_CHOICES)
+    .max(MAX_CHOICES),
+}).refine(({ cancelOption, options }) => (cancelOption ?? 1) <= options.length, {
+  path: ['cancelOption'],
+  error: 'There is no such option',
+})
+
 export const EventCommandSchema: z.ZodType<EventCommand> = z.discriminatedUnion('command', [
   ...LeafCommandSchema.options,
   ConditionalBranchSchema,
+  ChoicesSchema,
 ])
 export type EventCommandName = EventCommand['command']
 

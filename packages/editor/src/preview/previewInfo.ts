@@ -14,6 +14,8 @@ export interface PreviewInfo {
   readonly switches: Readonly<Record<number, boolean>>
   readonly variables: Readonly<Record<number, number>>
   readonly message: string | null
+  /** The options of the question being asked. */
+  readonly choices: readonly string[] | null
   readonly eventRunning: boolean
   readonly gold: number
   readonly party: readonly {
@@ -37,6 +39,7 @@ export const readInfo = (game: Game): PreviewInfo => {
     switches: { ...snapshot.switches },
     variables: { ...snapshot.variables },
     message: snapshot.message,
+    choices: snapshot.choices?.options ?? null,
     eventRunning: snapshot.eventRunning,
     gold: state.gold,
     party: state.party.map(({ actorId, level, hp, mp }) => ({ actorId, level, hp, mp })),

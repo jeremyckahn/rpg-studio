@@ -53,6 +53,9 @@ Anything that serves static files works, since the game uses relative paths and 
 | ---------------------------------- | ----------------------------- | ------------------------------------------------------ |
 | Move                               | Arrow keys or **W A S D**     | On-screen D-pad (slide your thumb to change direction) |
 | Confirm / talk / advance a message | **Enter**, **Space** or **Z** | **A** button                                           |
+| Cancel / leave a question          | **X** or **Backspace**        | **B** button                                           |
+
+A **gamepad** works too: the D-pad or left stick moves, the bottom button (A) confirms and the right one (B) cancels. Press a button once so that the browser notices it.
 
 Key presses made together with **Ctrl**, **Cmd** or **Alt** are ignored by the game, so browser shortcuts such as Ctrl+Z and Cmd+R keep working.
 
@@ -61,11 +64,11 @@ The on-screen controls appear automatically on touch devices and sit **below the
 ## What the game does today
 
 - Walks the player around tile-aligned maps at 4 tiles per second, with collision, and animates character sheets that use the walking layout (see [Assets](assets.md#character-sheets)).
-- Runs [events](events.md): messages, switches and variables, branches, waits, map transfers, and music and sound.
+- Runs [events](events.md): messages, questions, switches and variables, items, gold, party changes and healing, branches, waits, map transfers, and music and sound.
 - Draws everything **pixel-perfect**: crisp pixels at a whole-number zoom, centred, with the camera following the player and stopping at map edges. The visible area is 20×15 tiles before scaling.
 - Plays music (BGM), ambience (BGS), jingles (ME) and effects (SE). Browsers only start sound after a key press or tap.
 
-Not built yet: battles, menus, inventory and shop screens, a save/load screen, and showing pictures. See [Current Limitations](current-limitations.md).
+Not built yet: battles, a menu, inventory and shop screens, a save/load screen, and showing pictures. See [Current Limitations](current-limitations.md).
 
 ## Troubleshooting a game
 

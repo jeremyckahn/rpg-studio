@@ -26,6 +26,7 @@ const baseState: PreviewState = {
     switches: { 2: true },
     variables: { 1: 7 },
     message: 'Hello',
+    choices: null,
     eventRunning: true,
     gold: 25,
     party: [{ actorId: 1, level: 3, hp: 40, mp: 8 }],

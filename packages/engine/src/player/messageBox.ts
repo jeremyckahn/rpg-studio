@@ -7,7 +7,8 @@ export interface MessageBox {
   dispose: () => void
 }
 
-const STYLE = [
+/** The look of every window the game draws over the canvas. */
+export const WINDOW_STYLE = [
   'position:absolute',
   'left:50%',
   'bottom:4%',
@@ -22,7 +23,6 @@ const STYLE = [
   'font:16px/1.4 monospace',
   'white-space:pre-wrap',
   'pointer-events:none',
-  'display:none',
 ].join(';')
 
 /** A DOM overlay that shows the game's current message above the canvas. */
@@ -30,7 +30,7 @@ export const createMessageBox = (parent: HTMLElement, bus: EventBus<GameEventMap
   const element = parent.ownerDocument.createElement('div')
   element.setAttribute('role', 'status')
   element.setAttribute('aria-live', 'polite')
-  element.setAttribute('style', STYLE)
+  element.setAttribute('style', `${WINDOW_STYLE};display:none`)
   parent.append(element)
 
   const stopMessage = bus.on('message', ({ face, text }) => {

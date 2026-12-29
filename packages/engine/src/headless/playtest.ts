@@ -16,7 +16,8 @@ import { NO_INPUT, TICKS_PER_SECOND } from '../game/types.ts'
 import { type HeadlessGame, createHeadlessGame } from './harness.ts'
 
 const Cell = z.int().min(0)
-const IdKey = z.string().regex(/^[1-9]\d*$/, { error: 'Expected a switch or variable id' })
+const IdKey = z.string().regex(/^[1-9]\d*$/, { error: 'Expected an id' })
+const ItemCounts = z.record(IdKey, z.int().min(0)).describe('Item id to how many')
 
 export const PlaytestSetupSchema = z
   .strictObject({
@@ -26,6 +27,8 @@ export const PlaytestSetupSchema = z
     direction: DirectionSchema.optional(),
     switches: z.record(IdKey, z.boolean()).optional(),
     variables: z.record(IdKey, z.int()).optional(),
+    items: ItemCounts.optional(),
+    gold: z.int().min(0).optional(),
   })
   .describe('Where to begin instead of the start of the game, to test one part of it')
 export type PlaytestSetup = z.infer<typeof PlaytestSetupSchema>
@@ -46,6 +49,11 @@ export const PlaytestStepSchema = z.discriminatedUnion('do', [
   z
     .strictObject({ do: z.literal('finishEvent') })
     .describe('Presses confirm through every message until the running event ends'),
+  z
+    .strictObject({ do: z.literal('choose'), option: z.string().min(1) })
+    .describe(
+      'Confirms messages until the event asks a question, then picks the option with this text',
+    ),
   z.strictObject({
     do: z.literal('wait'),
     ticks: z
@@ -62,6 +70,9 @@ export const PlaytestStepSchema = z.discriminatedUnion('do', [
       y: Cell.optional(),
       switches: z.record(IdKey, z.boolean()).optional(),
       variables: z.record(IdKey, z.int()).optional(),
+      items: ItemCounts.optional(),
+      gold: z.int().min(0).optional(),
+      party: z.array(IdSchema).optional().describe('Exactly these actor ids, the leader first'),
       message: z.string().min(1).optional().describe('Text some message so far must contain'),
       eventRunning: z.boolean().optional(),
     })
@@ -88,6 +99,9 @@ export interface PlaytestReport {
     readonly message: string | null
     readonly switchesOn: readonly number[]
     readonly variables: Readonly<Record<number, number>>
+    readonly items: Readonly<Record<number, number>>
+    readonly gold: number
+    readonly party: readonly number[]
     readonly seconds: number
   }
 }
@@ -98,14 +112,38 @@ const MAX_TRANSCRIPT = 400
 
 type Outcome = string | undefined
 
-/** Ticks until the event in control ends, pressing confirm at each message. */
-const finishEvent = (headless: HeadlessGame): Outcome => {
+const listOptions = (options: readonly string[]): string =>
+  options.map((option) => `"${option}"`).join(', ')
+
+/** Ticks until the event in control ends or asks a question, pressing confirm at each message. */
+const runEvent = (headless: HeadlessGame): Outcome => {
   const { game } = headless
-  for (let ticks = 0; game.state.foreground; ticks++) {
+  for (let ticks = 0; game.state.foreground && !game.state.choices; ticks++) {
     if (ticks > EVENT_LIMIT) return 'the event is still running after a minute; is it stuck?'
     // Alternate, because a press is one tick long and a held button does not count twice.
     game.tick({ direction: null, confirm: game.state.message !== null && ticks % 2 === 1 })
   }
+  return undefined
+}
+
+const finishEvent = (headless: HeadlessGame): Outcome => {
+  const stuck = runEvent(headless)
+  const { choices } = headless.game.state
+  return choices
+    ? `the event asks to choose between ${listOptions(choices.options)}; use choose first`
+    : stuck
+}
+
+const choose = (headless: HeadlessGame, option: string): Outcome => {
+  const stuck = runEvent(headless)
+  if (stuck !== undefined) return stuck
+  const { choices } = headless.game.state
+  if (!choices) return 'no event is asking anything'
+  const index = choices.options.indexOf(option)
+  if (index === -1) {
+    return `there is no option "${option}"; there are ${listOptions(choices.options)}`
+  }
+  headless.choose(index)
   return undefined
 }
 
@@ -194,6 +232,16 @@ const check = (
       const value = now.variables[Number(id)] ?? 0
       return value === wanted ? [] : [`variable ${id} is ${value}, not ${wanted}`]
     }),
+    ...Object.entries(step.items ?? {}).flatMap(([id, wanted]) => {
+      const count = now.items[Number(id)] ?? 0
+      return count === wanted ? [] : [`the party has ${count} of item ${id}, not ${wanted}`]
+    }),
+    ...(step.gold === undefined || same(step.gold, now.gold)
+      ? []
+      : [`gold is ${now.gold}, not ${step.gold}`]),
+    ...(step.party === undefined || step.party.join() === now.party.join()
+      ? []
+      : [`the party is ${now.party.join(', ')}, not ${step.party.join(', ')}`]),
     ...(step.message === undefined || shown.some((text) => text.includes(step.message ?? ''))
       ? []
       : [`no message so far contains "${step.message}"`]),
@@ -221,6 +269,10 @@ const applySetup = (headless: HeadlessGame, setup: PlaytestSetup): Outcome => {
     },
     switches: { ...save.switches, ...setup.switches },
     variables: { ...save.variables, ...setup.variables },
+    inventory: Object.fromEntries(
+      Object.entries({ ...save.inventory, ...setup.items }).filter(([, count]) => count > 0),
+    ),
+    gold: setup.gold ?? save.gold,
   })
   return restored.success ? undefined : restored.error
 }
@@ -276,6 +328,27 @@ export const runPlaytest = (
     note(`Variable ${label(project.meta.variableNames, variableId)} becomes ${value}`)
   })
 
+  const nameOf = (table: 'items' | 'actors', id: number): string =>
+    `${id} "${project.database[table].find((row) => row.id === id)?.name ?? '?'}"`
+  let asked: readonly string[] = []
+  game.bus.on('choices', ({ face, text, options }) => {
+    noteAudio()
+    asked = options
+    note(`Question${face ? ` (${face})` : ''}: ${text ? `${text} ` : ''}[${options.join(' / ')}]`)
+  })
+  game.bus.on('choicesClosed', ({ index }) => {
+    note(`Chooses: ${asked[index] ?? '?'}`)
+  })
+  game.bus.on('itemsChanged', ({ itemId, count }) => {
+    note(`Item ${nameOf('items', itemId)}: now ${count}`)
+  })
+  game.bus.on('goldChanged', ({ gold }) => {
+    note(`Gold: now ${gold}`)
+  })
+  game.bus.on('partyChanged', ({ actorIds }) => {
+    note(`Party: ${actorIds.map((id) => nameOf('actors', id)).join(', ')}`)
+  })
+
   const run = (step: PlaytestStep): Outcome => {
     switch (step.do) {
       case 'walkTo': {
@@ -304,6 +377,8 @@ export const runPlaytest = (
         return undefined
       case 'finishEvent':
         return finishEvent(headless)
+      case 'choose':
+        return choose(headless, step.option)
       case 'wait':
         headless.simulateTicks(step.ticks)
         return undefined
@@ -354,6 +429,9 @@ export const runPlaytest = (
       message: end.message,
       switchesOn: Object.entries(end.switches).flatMap(([id, on]) => (on ? [Number(id)] : [])),
       variables: end.variables,
+      items: end.items,
+      gold: end.gold,
+      party: end.party,
       seconds: Math.round(end.tick / TICKS_PER_SECOND),
     },
   }

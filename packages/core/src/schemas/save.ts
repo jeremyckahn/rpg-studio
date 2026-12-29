@@ -39,6 +39,8 @@ export const SaveStateSchema = z.strictObject({
   }),
   entities: z.array(SavedEntitySchema),
   party: z.array(SavedPartyMemberSchema),
+  /** Members who left; they keep their level in case they return. */
+  reserve: z.array(SavedPartyMemberSchema).default([]),
   switches: z.record(IdKeySchema, z.boolean()),
   variables: z.record(IdKeySchema, z.int()),
   inventory: z.record(IdKeySchema, z.int().min(1)),

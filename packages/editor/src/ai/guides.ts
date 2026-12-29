@@ -11,10 +11,10 @@ Page: {conditions: [], trigger: "action", graphic: null, solid: true, commands: 
 - trigger "action": the player presses confirm facing a solid event, or standing on one that is not solid.
 - trigger "touch": the player steps on it (solid: false) or walks into it (solid: true). Doors: touch, solid false.
 - trigger "autorun": starts by itself and repeats until its page is out of effect; the player cannot move meanwhile. It MUST end by setting a switch or variable that its own conditions check, or the game freezes.
-- trigger "parallel": repeats in the background. Never use ShowText in it.
+- trigger "parallel": repeats in the background. Never use ShowText or Choices in it.
 - graphic: {sheet: "img/characters/x.png", frameWidth, frameHeight, frame}. On a sheet of at least 3 columns and 4 rows, frame 0 means a walking character that turns to face the player's way; any other number shows exactly that frame. For objects, use frame 1 or more, or a sheet with fewer rows.
 
-Conditions: {type: "switch", switchId, equals: true|false} or {type: "variable", variableId, comparator: "==" "!=" ">" ">=" "<" "<=", value}.
+Conditions: {type: "switch", switchId, equals: true|false} or {type: "variable", variableId, comparator: "==" "!=" ">" ">=" "<" "<=", value} or {type: "item", itemId, count?: 1} (the party has at least that many) or {type: "gold", amount} (at least that much).
 Switches start off, variables start at 0. Both are shared by all maps. Pick the next free id, and name it with update_project (switchNames, variableNames).
 
 Commands:
@@ -25,13 +25,18 @@ Commands:
 - {command: "PlayBGM"|"PlayBGS"|"PlayME"|"PlaySE", name, volume?: 0-100, pitch?: 50-150}: name without folder or extension.
 - {command: "Wait", frames}: 60 frames are one second.
 - {command: "ConditionalBranch", condition, then: [commands], else: [commands]}
+- {command: "Choices", text?, face?, options: [{text, commands: [commands]}, …], cancelOption?}: a question with 2 to 6 answers and what happens after each; then the event goes on. cancelOption is the number of the option (from 1) that the cancel button picks. Put the question in text rather than in a ShowText before it.
+- {command: "ChangeItems", operation: "give"|"take", itemId, count?: 1-99} and {command: "ChangeGold", operation, amount}: the item must be in the database first. Nothing is shown, so add a ShowText. Taking more than there is leaves none.
+- {command: "ChangeParty", operation: "add"|"remove", actorId}: whoever comes back has the level they left with. The last member always stays.
+- {command: "Heal", actorId?, restore?: "all"|"hp"|"mp", amount?}: everyone when actorId is left out, fully without amount.
 
-There are no commands for choices, items, gold, party members, moving events, pictures, shops or battles. Do those with switches, variables and text, or, if the game really needs it, a plugin.
+There are no commands for moving events, pictures, shop screens or battles. Do those with switches, variables and text, or, if the game really needs it, a plugin.
 
 Patterns:
 - Door: touch, solid false, PlaySE then TransferPlayer. Put the arrival cell NEXT TO the door back, never on it, or the player bounces. Doors need a walkable cell.
-- Chest or pickup: page 1 action with graphic, commands PlayME, ShowText, SetSwitch; page 2 needs that switch and shows the open chest (or has graphic null and solid false for a thing that is gone).
-- Locked door: page 1 action, solid, "It is locked."; page 2 needs the key's switch, touch, solid false, transfers.
+- Chest or pickup: page 1 action with graphic, commands ChangeItems, PlayME, ShowText, SetSwitch; page 2 needs that switch and shows the open chest (or has graphic null and solid false for a thing that is gone).
+- Locked door: page 1 action, solid, "It is locked."; page 2 needs the key (condition item), touch, solid false, transfers.
+- Shop or inn: Choices with the prices in the options; each checks {type: "gold"} with a ConditionalBranch, takes the gold and gives the item or heals, else says it is too expensive.
 - Quest: one variable per quest as its stage (0 not begun, 1 accepted, 2 found it, 3 done), and pages on the giver for each stage with comparator ==.
 - Fetch several: each pickup adds 1 to a variable; the giver branches on >=.
 - Intro: autorun with condition switch N equals false, ending with SetSwitch N true.
@@ -79,7 +84,7 @@ Play music by setting a map's bgm (it carries on when the next map has the same 
 `
 
 const plugins = `
-A plugin is JavaScript that runs inside the game: use one only for rules that events cannot express (battles, an inventory screen, day and night, moving characters, choices). The user reads and approves the code, so keep it short and clear.
+A plugin is JavaScript that runs inside the game: use one only for rules that events cannot express (battles, an inventory screen, day and night, moving characters). The user reads and approves the code, so keep it short and clear.
 
 engine.js is an ES module that cannot import anything:
 
@@ -93,9 +98,9 @@ export default {
 }
 
 What you get depends on the capabilities you declare; using another throws.
-- ecs: ctx.ecs.state and ctx.ecs.addSystem(fn), ctx.ecs.world. state has map (id, name, width, height, events…), switches, variables, gold, inventory ({itemId: count}), party ([{actorId, level, hp, mp, …}]), message, foreground (an event is running), player.position ({x, y, direction}). input is {direction, confirm}.
-  To change something, write into it: state.switches[3] = true; state.variables[1] = 5; state.gold += 10. After changing a switch or variable also set state.pagesDirty = true, or events will not notice.
-- events: ctx.events.on("message" | "messageClosed" | "mapLoaded", fn).
+- ecs: ctx.ecs.state and ctx.ecs.addSystem(fn), ctx.ecs.world. state has map (id, name, width, height, events…), switches, variables, gold, inventory ({itemId: count}), party ([{actorId, level, hp, mp, …}]), message, foreground (an event is running), player.position ({x, y, direction}). input is {direction, confirm, cancel}.
+  To change something, write into it: state.switches[3] = true; state.variables[1] = 5; state.gold += 10. After changing a switch, variable, item or gold also set state.pagesDirty = true, or events will not notice.
+- events: ctx.events.on("message" | "messageClosed" | "choices" | "choicesClosed" | "itemsChanged" | "goldChanged" | "partyChanged" | "mapLoaded", fn).
 - audio: ctx.audio.play("se", {name, volume: 90, pitch: 100}); ctx.audio.stop("bgm").
 - log: ctx.log.info(text).
 
@@ -112,10 +117,10 @@ const playtesting = `
 Two ways to make sure the game works. Use both before you say something is finished.
 1. check_project finds broken references, unreachable places and endless cutscenes.
 2. playtest plays. Steps run in order and stop at the first that fails:
-{do: "walkTo", x, y}, {do: "interact", eventId} (walks there and uses it), {do: "finishEvent"} (confirms every message until the event ends), {do: "move", direction, tiles}, {do: "confirm"}, {do: "wait", ticks}, {do: "expect", mapId?, x?, y?, switches?, variables?, message?, eventRunning?}.
+{do: "walkTo", x, y}, {do: "interact", eventId} (walks there and uses it), {do: "finishEvent"} (confirms every message until the event ends; stops at a question), {do: "choose", option} (confirms messages until the event asks, then picks the option with that text), {do: "move", direction, tiles}, {do: "confirm"}, {do: "wait", ticks}, {do: "expect", mapId?, x?, y?, switches?, variables?, items?, gold?, party?, message?, eventRunning?}. items is {itemId: count}, party is the list of actor ids.
 
 Write one playtest per quest: from the start of the game to its end, with an expect after each important step. Begin with {do: "wait", ticks: 5} and {do: "finishEvent"} when there is an intro. A walk stops when an event starts on the way (a door, a trigger); follow it with finishEvent. After a transfer, coordinates belong to the new map.
-With setup you can begin in the middle: {mapId, x, y, switches: {"3": true}}. Test the unhappy ways too: talking twice, coming without the key.
+With setup you can begin in the middle: {mapId, x, y, switches: {"3": true}, items: {"1": 2}, gold: 100}. Play every answer to a question that matters. Test the unhappy ways too: talking twice, coming without the key.
 When it fails, read the transcript, find the cause and mend the game, not the test.
 `
 

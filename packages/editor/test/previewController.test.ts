@@ -29,6 +29,7 @@ const fakeGame = (name = 'one') => {
       switches: {},
       variables: {},
       message: null,
+      choices: null,
       eventRunning: false,
     }),
     state: { map: { name: 'Village' }, gold: 5, party: [], inventory: {} },

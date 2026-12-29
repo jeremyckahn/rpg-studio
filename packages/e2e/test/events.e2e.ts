@@ -188,6 +188,86 @@ test.describe('the event editor', () => {
     })
   })
 
+  test('builds a question with answers, which the player then answers', async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectTool(TOOL)
+    const at = await studio.cellPoint({ x: 10, y: 8 })
+    await page.mouse.dblclick(at.x, at.y)
+    await addCommand(page, 'Choices')
+    await dialog(page).getByLabel('Text', { exact: true }).fill('Take the potions?')
+    await dialog(page).getByLabel('Option 1', { exact: true }).fill('')
+
+    // An option needs a text: refused with the place, and nothing is stored.
+    const { revision } = await studio.summary()
+    await dialog(page).getByRole('button', { name: 'Save event' }).click()
+    await expect(dialog(page).getByRole('alert')).toContainText('option 1')
+    expect((await studio.summary()).revision).toBe(revision)
+    await dialog(page).getByLabel('Option 1', { exact: true }).fill('Gladly')
+    await choose(page, 'Cancel button', 'Picks No')
+
+    await addCommand(page, 'Change items', 'Add command to when Gladly')
+    await choose(page, 'Item', '1. Potion')
+    await dialog(page).getByLabel('Count', { exact: true }).fill('3')
+    await addCommand(page, 'Change gold', 'Add command to when Gladly')
+    await dialog(page).getByLabel('Amount', { exact: true }).fill('25')
+    await addCommand(page, 'Show text', 'Add command to when No')
+    await dialog(page).getByLabel('Text', { exact: true }).fill('As you wish.')
+    await save(page)
+    expect((await eventsOf(studio))[0]?.pages[0]?.commands).toEqual([
+      {
+        command: 'Choices',
+        text: 'Take the potions?',
+        cancelOption: 2,
+        options: [
+          {
+            text: 'Gladly',
+            commands: [
+              { command: 'ChangeItems', operation: 'give', itemId: 1, count: 3 },
+              { command: 'ChangeGold', operation: 'give', amount: 25 },
+            ],
+          },
+          { text: 'No', commands: [{ command: 'ShowText', text: 'As you wish.' }] },
+        ],
+      },
+    ])
+    // The potion is in use now, so the database keeps it.
+    const refused = await studio.dispatch({
+      type: 'project/deleteRecord',
+      payload: { table: 'items', id: 1 },
+    })
+    expect(refused).toMatchObject({
+      success: false,
+      error: expect.stringMatching(/missing item 1/),
+    })
+
+    await studio.openPlay()
+    const options = studio.gameStage.getByRole('option')
+    const ask = async (): Promise<void> => {
+      await studio.gameStage.press('Enter')
+      await expect(options).toHaveText(['Gladly', 'No'])
+      await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+    }
+    await ask()
+    await studio.gameStage.press('x')
+    await expect(options).toHaveCount(0)
+    await expect(studio.gameMessage).toHaveText('As you wish.')
+    await studio.gameStage.press('Enter')
+    await expect(studio.gameMessage).toBeHidden()
+
+    await ask()
+    await studio.gameStage.press('ArrowDown')
+    await expect(options.last()).toHaveAttribute('aria-selected', 'true')
+    await studio.gameStage.press('ArrowUp')
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+    await studio.gameStage.press('Enter')
+    await expect(options).toHaveCount(0)
+    await studio.waitForGame(
+      (game) => game.gold === 25 && game.inventory[1] === 3 && !game.eventRunning,
+    )
+  })
+
   test('undoes a save in one step, and Cancel changes nothing', async ({ studio, page }) => {
     await placeEvent(studio, { id: 1, x: 8, y: 6 })
     const edit = () => page.getByRole('button', { name: 'Edit E1' }).click()
@@ -272,5 +352,54 @@ test.describe('on a phone', () => {
     await expect.poll(() => places(studio)).toEqual([])
     await studio.undo()
     await expect.poll(() => places(studio)).toEqual(['1@11,8'])
+  })
+
+  test('a question is answered with the pad and the two buttons', async ({ studio, page }) => {
+    const text = (value: string) => ({ command: 'ShowText', text: value })
+    await studio.dispatch({
+      type: 'project/upsertMapEvent',
+      payload: {
+        mapId: 1,
+        event: {
+          id: 1,
+          x: 10,
+          y: 8,
+          pages: [
+            {
+              commands: [
+                {
+                  command: 'Choices',
+                  text: 'Which way?',
+                  cancelOption: 3,
+                  options: [
+                    { text: 'Left', commands: [text('Left it is.')] },
+                    { text: 'Right', commands: [text('Right it is.')] },
+                    { text: 'Neither', commands: [text('Suit yourself.')] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    })
+    await studio.openPlay()
+    const button = (name: string) => studio.gameStage.getByRole('button', { name })
+    const options = studio.gameStage.getByRole('option')
+    await button('Action').tap()
+    await expect(options).toHaveCount(3)
+    const pad = await button('Directional pad').boundingBox()
+    if (!pad) throw new Error('pad not visible')
+    await page.touchscreen.tap(pad.x + pad.width / 2, pad.y + pad.height * 0.9)
+    await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
+    await button('Action').tap()
+    await expect(studio.gameMessage).toHaveText('Right it is.')
+    await button('Action').tap()
+    await expect(studio.gameMessage).toBeHidden()
+
+    await button('Action').tap()
+    await expect(options).toHaveCount(3)
+    await button('Cancel').tap()
+    await expect(studio.gameMessage).toHaveText('Suit yourself.')
   })
 })

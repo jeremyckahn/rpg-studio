@@ -22,14 +22,16 @@ src/ecs/systems/event.ts     page selection, triggers, foreground/parallel inter
 src/game/types.ts            GameInput, GameState, Runtime, AudioPort, GameEventMap, constants
 src/game/game.ts             createGame: state, loadMap, tick, serialize/restore, snapshot
 src/game/interpreter.ts      event command execution (messages, waits, branches, audio…)
-src/game/party.ts            stat growth, createPartyMember
+src/game/inventory.ts        changeItems and changeGold, with their limits
+src/game/menu.ts             the cursor of a list of choices, moved by ticks of input
+src/game/party.ts            stat growth, createPartyMember, joining and leaving, the leader's sprite
 src/game/clock.ts            fixed-step clock for frame-time → ticks
 src/headless/harness.ts      createHeadlessGame and the recording audio port
 src/plugins/host.ts          engine-side plugin manager (ecs + audio capabilities)
 src/renderer/*               PixiJS: pixelArt, viewport, characters, tilemapPlan, tilemap,
                              textures, sprites, gameRenderer
 src/audio/*                  manager (tiers), unlock, pixiSoundBackend
-src/player/*                 main (startPlayer), bundle (loadGameBundle), input, touchControls, messageBox
+src/player/*                 main (startPlayer), bundle (loadGameBundle), input, gamepad, touchControls, messageBox, choiceBox
 ```
 
 ## 2. The simulation
@@ -46,17 +48,17 @@ exactly, including their serialised saves (tests assert it).
 `project` must already be a validated `Project`. (`createHeadlessGame` validates untrusted
 JSON for you.) `Game`:
 
-| Member                                           | Purpose                                                                           |
-| ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `tick(input?)`                                   | Advance exactly one tick                                                          |
-| `state`                                          | Read-only view of `GameState` (renderers and tools read it; never write)          |
-| `world`                                          | The miniplex `World<Entity>`                                                      |
-| `bus`                                            | `EventBus<GameEventMap>` for notifications                                        |
-| `addSystem(fn)`                                  | Register a per-tick system that runs after the built-ins; returns a remover       |
-| `canSave()` / `serialize()` / `restore(unknown)` | Save games (§5)                                                                   |
-| `snapshot()`                                     | Plain-data summary: tick, map, player, switches, variables, message, eventRunning |
+| Member                                           | Purpose                                                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `tick(input?)`                                   | Advance exactly one tick                                                                                       |
+| `state`                                          | Read-only view of `GameState` (renderers and tools read it; never write)                                       |
+| `world`                                          | The miniplex `World<Entity>`                                                                                   |
+| `bus`                                            | `EventBus<GameEventMap>` for notifications                                                                     |
+| `addSystem(fn)`                                  | Register a per-tick system that runs after the built-ins; returns a remover                                    |
+| `canSave()` / `serialize()` / `restore(unknown)` | Save games (§5)                                                                                                |
+| `snapshot()`                                     | Plain-data summary: tick, map, player, switches, variables, message, choices, eventRunning, gold, items, party |
 
-`GameInput` is `{ direction: Direction | null, confirm: boolean }`. `confirm` is **true only
+`GameInput` is `{ direction: Direction | null, confirm: boolean, cancel?: boolean }`. `confirm` and `cancel` are **true only
 on the tick of the press** (an edge); `direction` is "held this tick".
 
 ### Tick order (`game.ts`)
@@ -97,7 +99,12 @@ events become entities on every `loadMap`. Add/remove components with
   valid page removes the event's trigger/collision/sprite.
 - **Foreground interpreter:** at most one. It blocks the player (input is ignored while it
   runs). `ShowText` sets `state.message` and waits for `confirm`; `Wait N` blocks N ticks;
-  branches push a frame; `TransferPlayer` calls `loadMap`.
+  branches push a frame; `TransferPlayer` calls `loadMap`. `Choices` sets `state.choices` (the texts and a `Menu`) and waits;
+  picking an option pushes its commands and continues on the same tick, like closing a message.
+- **Menus** (`game/menu.ts`): `stepMenu(menu, input)` moves a cursor once per press, repeats while a direction is held, and
+  ignores a direction held since before the menu opened.
+- **Items, gold and party:** use `changeItems`, `changeGold`, `addMember` and `removeMember`; they keep the limits, mark pages dirty
+  and emit. Members who leave wait in `state.reserve`.
 - **Starting events:** `touch` (the player _arrived_ on a non-solid event's tile, or _bumped_
   a solid one), `action` (confirm pressed while idle: an event on the player's tile if
   non-solid, or on the faced tile if solid), `autorun` (starts whenever nothing else runs and
@@ -117,8 +124,8 @@ unvalidated data; `ProjectSchema` rejects such transfers).
 
 ### Notifications (`GameEventMap`)
 
-`message`, `messageClosed`, `mapLoaded`, `eventStarted`, `eventFinished`, `switchChanged`,
-`variableChanged`, `stepped`, `loaded`. Used by the message box UI and available to plugins
+`message`, `messageClosed`, `choices`, `choiceMoved`, `choicesClosed`, `mapLoaded`, `eventStarted`, `eventFinished`, `switchChanged`,
+`variableChanged`, `itemsChanged`, `goldChanged`, `partyChanged`, `stepped`, `loaded`. Used by the message and choice boxes and available to plugins
 via the engine host.
 
 ## 3. Save games
@@ -127,7 +134,7 @@ via the engine host.
 running; check `canSave()`). `game.restore(input)` validates the schema, then checks the
 map exists, the player and each saved event are inside it, and party actors exist. Only if
 everything passes does it apply anything, so a bad save leaves the game untouched. It
-reloads the map, restores positions, tick, RNG, party, switches, variables, inventory and
+reloads the map, restores positions, tick, RNG, party and reserve, switches, variables, inventory and
 gold, refreshes pages and emits `loaded`. Running events and mid-step progress are not
 saved (a mid-step save records the destination tile).
 
@@ -139,6 +146,7 @@ h.simulateTicks(600, { direction: 'right', confirm: false }) // or (tick) => Gam
 h.step('up') // exactly one tile, then settle
 h.hold('left', 30)
 h.pressConfirm()
+h.choose(1) // moves the cursor of the open question to the second option and picks it
 h.walkTo({ x: 12, y: 4 }) // A*, routes around walls and solid events; reports why it stopped
 h.messages() // every message shown so far
 h.audio.calls() // what the audio port was asked to play
@@ -204,7 +212,7 @@ the browser refused before the first gesture. An end-to-end test checks that mus
 `createPlayerSession({ root, project, plugins?, listFiles, textures, soundBackend, keyTarget?, unlockTarget?, touchControls?, seed?, startPaused?, onError? })`
 is what actually runs a game, and the editor's live preview uses it too ([ADR-027](decisions.md#adr-027-the-live-preview-runs-in-process-from-the-same-player-session-as-an-export)).
 It builds, in order: audio manager + unlock → `createGame` → engine plugin manager → renderer →
-message box (a DOM overlay; text is set via `textContent`, never HTML) → keyboard input (plus touch controls) →
+message and choice boxes (DOM overlays; text is set via `textContent`, never HTML) → keyboard and gamepad input (plus touch controls) →
 `app.ticker` loop through `createFixedStepClock`. It throws if it cannot start. Everything environmental is a
 parameter (`fetch` and `window` appear only as defaults), so it runs an exported game and an in-memory project alike.
 It returns a `PlayerSession`:
@@ -227,14 +235,16 @@ While paused, a resize of the stage (`ResizeObserver`) or the orientation redraw
 ticker that would do it is stopped; the redraw waits for `GameRenderer.settled()` so a tile that was still loading is
 not left blank.
 
-Controls: arrows/WASD move; Enter/Space/Z confirm; a key tap shorter than one frame is latched so it
+Controls: arrows/WASD move; Enter/Space/Z confirm; X/Backspace cancel (not Escape, which leaves full screen and pauses the Play tab); a key tap shorter than one frame is latched so it
 still moves the player a tile. A key pressed with Ctrl, Cmd or Alt held is never taken (`Ctrl+Z` is not a confirm), so
 a host page's shortcuts keep working.
+
+**Gamepads** (`player/gamepad.ts`) are polled once per tick, since they send no events: D-pad or left stick, bottom button confirms, right button cancels.
 
 **Touch controls** (`player/touchControls.ts`): `startPlayer(root, { touchControls: 'auto' | 'on' | 'off' })`;
 `auto` (default) shows them when `(pointer: coarse)` matches. A virtual D-pad is one surface, so a thumb can slide
 between directions without lifting (`directionFromOffset`: dominant axis, 25% dead zone, never diagonal), and an
-**A** button confirms. They implement `PlayerInput` and are combined with the keyboard by `mergeInputs`, so
+**A** button confirms and a smaller **B** cancels. They implement `PlayerInput` and are combined with the keyboard by `mergeInputs`, so
 keyboard play still works on a touch laptop. The game's own area is a `stage` element inside `root`; in portrait
 it stops 200 px (`TOUCH_CONTROLS_HEIGHT`) above the bottom so the controls never cover the picture, and in
 landscape they float over the corners. The message box is attached to the stage.

@@ -10,8 +10,11 @@ Click the **Play** tab, next to **Map**. The game starts at once and takes the k
 | ---------------------------------- | ----------------------------- | ------------------------------------------------------ |
 | Move                               | Arrow keys or **W A S D**     | On-screen D-pad (slide your thumb to change direction) |
 | Confirm / talk / advance a message | **Enter**, **Space** or **Z** | **A** button                                           |
+| Cancel / leave a question          | **X** or **Backspace**        | **B** button                                           |
 | Pause                              | **Esc**                       | The **Pause** button in the toolbar                    |
 | Resume                             | **Enter**, or click the game  | Tap the game, or the **Resume** button                 |
+
+A **gamepad** works too: the D-pad or left stick moves, the bottom button (A) confirms and the right one (B) cancels. Press a button once so that the browser notices it.
 
 Key presses made with **Ctrl**, **Cmd** or **Alt** held are never taken by the game, so Ctrl+Z still undoes your last edit while the game has the focus.
 
@@ -43,7 +46,7 @@ Testing the end of a long game should not mean walking there first. In the **Map
 On the Play tab the right-hand column shows what the game is doing, read-only:
 
 - whether it is running or paused, and its tick counter;
-- the map, the player's tile and facing direction, the message on screen and whether an event is running;
+- the map, the player's tile and facing direction, the message or question on screen and whether an event is running;
 - the party (level, HP, MP), the gold and the items held;
 - every **switch** and **variable** that has a name ([Events](events.md#switches-and-variables)) or has been set so far, with the name if it has one and its value (switches ON or OFF).
 
@@ -89,7 +92,7 @@ It is the same engine, started by the same code, but it runs inside the editor r
 
 ## On a phone
 
-The Play tab works on a phone: the D-pad and **A** button appear below the game in portrait and over the corners in landscape, as in an exported game. See [Mobile and Touch](mobile-and-touch.md).
+The Play tab works on a phone: the D-pad and the **A** and **B** buttons appear below the game in portrait and over the corners in landscape, as in an exported game. See [Mobile and Touch](mobile-and-touch.md).
 
 ## With the AI assistant
 

@@ -12,7 +12,7 @@ The **Database** tab holds the data behind your game's characters and items, one
 
 The number in each tab's label is how many rows it has. Every row has a numeric **id** that is unique within its table and is what other data refers to (an actor's `classId`, the party's actor ids, an enemy's drop `itemId`, …).
 
-> **Status:** the database is fully editable and validated, and the engine uses the starting party's actor and its class for the player and for stat growth. Battles, menus, shops and inventory screens are **not built yet**, so items, skills and enemies are data waiting for those systems or for your own plugins. See [Current Limitations](current-limitations.md).
+> **Status:** the database is fully editable and validated, and the engine uses the starting party's actor and its class for the player and for stat growth. [Events](events.md#changeitems) give, take and check items, and change the party. Battles, menus, shops and inventory screens are **not built yet**, so skills, enemies and what items do when used are data waiting for those systems or for your own plugins. See [Current Limitations](current-limitations.md).
 
 ## Editing
 

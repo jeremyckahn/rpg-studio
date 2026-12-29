@@ -16,7 +16,7 @@ import { type World } from 'miniplex'
 
 import { type Entity, createWorld } from '../ecs/entity.ts'
 import { eventSystem, movementSystem, refreshPages } from '../ecs/systems/index.ts'
-import { createPartyMember } from './party.ts'
+import { createPartyMember, showLeader } from './party.ts'
 import {
   type AudioPort,
   DEFAULT_PLAYER_SPEED,
@@ -57,7 +57,13 @@ export interface GameSnapshot {
   readonly switches: Readonly<Record<number, boolean>>
   readonly variables: Readonly<Record<number, number>>
   readonly message: string | null
+  /** The question being asked, with the option the cursor is on (from 0). */
+  readonly choices: { readonly options: readonly string[]; readonly index: number } | null
   readonly eventRunning: boolean
+  readonly gold: number
+  readonly items: Readonly<Record<number, number>>
+  /** Actor ids, the leader first. */
+  readonly party: readonly number[]
 }
 
 export interface Game {
@@ -121,8 +127,10 @@ export const createGame = (options: GameOptions): Game => {
     inventory: {},
     gold: project.meta.startGold,
     party: project.meta.startParty.map((actorId) => createPartyMember(project, actorId)),
+    reserve: [],
     rng: createRng(options.seed ?? 1),
     message: null,
+    choices: null,
     foreground: null,
     background: new Map(),
     steps: [],
@@ -226,6 +234,7 @@ export const createGame = (options: GameOptions): Game => {
         direction: entity.movement.direction,
       })),
       party: state.party.map((member) => ({ ...member })),
+      reserve: state.reserve.map((member) => ({ ...member })),
       switches: Object.fromEntries(Object.entries(state.switches)),
       variables: Object.fromEntries(Object.entries(state.variables)),
       inventory: Object.fromEntries(Object.entries(state.inventory)),
@@ -242,7 +251,7 @@ export const createGame = (options: GameOptions): Game => {
     const map = findMap(project, save.mapId)
     if (!map) return fail(`Save refers to map ${save.mapId}, which does not exist`)
     if (!inBounds(map, save.player)) return fail('Saved player position is outside the map')
-    const missingActor = save.party.find(
+    const missingActor = [...save.party, ...save.reserve].find(
       (member) => !project.database.actors.some((actor) => actor.id === member.actorId),
     )
     if (missingActor) return fail(`Save refers to missing actor ${missingActor.actorId}`)
@@ -255,6 +264,7 @@ export const createGame = (options: GameOptions): Game => {
     // Everything checks out: apply.
     state.foreground = null
     state.message = null
+    state.choices = null
     loadMap(save.mapId, save.player.x, save.player.y, save.player.direction)
     for (const entity of world.with('eventId', 'position', 'movement')) {
       const saved = save.entities.find((candidate) => candidate.eventId === entity.eventId)
@@ -265,6 +275,8 @@ export const createGame = (options: GameOptions): Game => {
     state.tick = save.tick
     state.rng = createRng(save.rngState)
     state.party = save.party.map((member) => ({ ...member }))
+    state.reserve = save.reserve.map((member) => ({ ...member }))
+    showLeader(runtime)
     state.switches = toRecord(Object.entries(save.switches))
     state.variables = toRecord(Object.entries(save.variables))
     state.inventory = toRecord(Object.entries(save.inventory))
@@ -288,7 +300,14 @@ export const createGame = (options: GameOptions): Game => {
     switches: { ...state.switches },
     variables: { ...state.variables },
     message: state.message?.text ?? null,
+    choices: state.choices && {
+      options: state.choices.options,
+      index: state.choices.menu.index,
+    },
     eventRunning: state.foreground !== null,
+    gold: state.gold,
+    items: { ...state.inventory },
+    party: state.party.map((member) => member.actorId),
   })
 
   return { project, world, bus, state, addSystem, tick, canSave, serialize, restore, snapshot }

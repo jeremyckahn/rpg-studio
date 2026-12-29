@@ -15,12 +15,19 @@ import {
   formFields,
   humanize,
   knownIds,
+  removeOption,
   setField,
   withName,
 } from '../src/components/events/schemaForm'
 
 const map = createEmptyMap({ id: 4, name: 'Cave', width: 5, height: 5 })
-const names: Names = { switches: { 1: 'Met king' }, variables: {}, maps: [map] }
+const names: Names = {
+  switches: { 1: 'Met king' },
+  variables: {},
+  maps: [map],
+  items: [{ id: 3, name: 'Potion' }],
+  actors: [{ id: 1, name: 'Hero' }],
+}
 
 describe('forms from the event schemas', () => {
   it('reads limits, defaults and optional fields, and skips the literal', () => {
@@ -43,22 +50,22 @@ describe('forms from the event schemas', () => {
 
   it('offers every command, with valid defaults for all but what the author must supply', () => {
     const invalid = COMMAND_NAMES.filter(
-      (name) => !EventCommandSchema.safeParse(blankCommand(name, map)).success,
+      (name) => !EventCommandSchema.safeParse(blankCommand(name, map, names)).success,
     )
     expect(invalid).toEqual(['ShowText', 'PlaySE', 'PlayBGM', 'PlayBGS', 'PlayME'])
     expect(COMMAND_NAMES).toContain('ConditionalBranch')
-    expect(blankCommand('TransferPlayer', map)).toEqual({
+    expect(blankCommand('TransferPlayer', map, names)).toEqual({
       command: 'TransferPlayer',
       mapId: 4,
       x: 0,
       y: 0,
     })
-    expect(commandFields(blankCommand('Wait', map))).toMatchObject([{ min: 1, max: 36_000 }])
+    expect(commandFields(blankCommand('Wait', map, names))).toMatchObject([{ min: 1, max: 36_000 }])
   })
 
   it('makes blank conditions of either type', () => {
-    expect(blankCondition('switch')).toEqual({ type: 'switch', switchId: 1, equals: true })
-    expect(blankCondition('variable')).toMatchObject({ comparator: '==', value: 0 })
+    expect(blankCondition('switch', names)).toEqual({ type: 'switch', switchId: 1, equals: true })
+    expect(blankCondition('variable', names)).toMatchObject({ comparator: '==', value: 0 })
   })
 
   it('takes a field out rather than storing undefined', () => {
@@ -82,10 +89,10 @@ describe('wording', () => {
     expect(describeCommand({ command: 'SetSwitch', switchId: 1, value: true }, names)).toBe(
       'Turn switch 1 (Met king) on',
     )
-    expect(describeCommand(blankCommand('TransferPlayer', map), names)).toBe(
+    expect(describeCommand(blankCommand('TransferPlayer', map, names), names)).toBe(
       'Transfer player to Cave (0, 0)',
     )
-    expect(describeCommand(blankCommand('PlaySE', map), names)).toBe(
+    expect(describeCommand(blankCommand('PlaySE', map, names), names)).toBe(
       'Play sound effect: (none), volume 90, pitch 100',
     )
   })
@@ -100,7 +107,7 @@ describe('wording', () => {
           commands: [
             {
               command: 'ConditionalBranch',
-              condition: blankCondition('switch'),
+              condition: blankCondition('switch', names),
               then: [{ command: 'ShowText', text: '' }],
             },
           ],
@@ -113,10 +120,64 @@ describe('wording', () => {
   })
 })
 
+describe('items, gold, party and choices', () => {
+  const parse = (command: object) => EventCommandSchema.parse(command)
+
+  it('starts with a record that exists', () => {
+    expect(blankCommand('ChangeItems', map, names)).toEqual({
+      command: 'ChangeItems',
+      operation: 'give',
+      itemId: 3,
+      count: 1,
+    })
+    expect(blankCondition('item', names)).toEqual({ type: 'item', itemId: 3, count: 1 })
+    expect(blankCommand('Heal', map, names)).toEqual({ command: 'Heal', restore: 'all' })
+  })
+
+  it('sums them up in words', () => {
+    const lines = [
+      { command: 'ChangeItems', itemId: 3, count: 2 },
+      { command: 'ChangeItems', operation: 'take', itemId: 9 },
+      { command: 'ChangeGold', amount: 50 },
+      { command: 'ChangeParty', actorId: 1 },
+      { command: 'Heal' },
+      { command: 'Heal', actorId: 1, restore: 'mp', amount: 5 },
+      { command: 'Choices', text: 'Well?', options: [{ text: 'Yes' }, { text: 'No' }] },
+      { command: 'ConditionalBranch', condition: { type: 'item', itemId: 3 }, then: [] },
+      { command: 'ConditionalBranch', condition: { type: 'gold', amount: 10 }, then: [] },
+    ].map((command) => describeCommand(parse(command), names))
+    expect(lines).toEqual([
+      'Give 2 × Potion',
+      'Take 1 × item 9',
+      'Give 50 gold',
+      'Hero joins the party',
+      'Heal the party: all HP and MP',
+      'Heal Hero: 5 MP',
+      'Choices: Well? Yes / No',
+      'If the party has 1 × Potion',
+      'If the party has 10 gold',
+    ])
+  })
+
+  it('keeps the cancel button on its option when another is deleted', () => {
+    const command = parse({
+      command: 'Choices',
+      cancelOption: 2,
+      options: [{ text: 'a' }, { text: 'b' }, { text: 'c' }],
+    })
+    if (command.command !== 'Choices') throw new Error('not a question')
+    expect([0, 1, 2].map((index) => removeOption(command, index).cancelOption)).toEqual([
+      1,
+      undefined,
+      2,
+    ])
+  })
+})
+
 describe('switches and variables', () => {
   it('finds the ids used anywhere, in branches and conditions', () => {
     const branch = {
-      ...blankCommand('ConditionalBranch', map),
+      ...blankCommand('ConditionalBranch', map, names),
       else: [{ command: 'SetSwitch', switchId: 8, value: false }],
     }
     expect(collectIds([{ pages: [{ commands: [branch] }] }], 'switchId')).toEqual([1, 8])

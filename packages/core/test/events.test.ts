@@ -154,6 +154,31 @@ describe('compact event commands', () => {
     { command: 'PlayBGS', name: 'rain' },
     { command: 'PlayME', name: 'fanfare' },
     { command: 'Wait', frames: 45 },
+    { command: 'ChangeItems', itemId: 1 },
+    { command: 'ChangeItems', operation: 'take', itemId: 2, count: 5 },
+    { command: 'ChangeGold', operation: 'take', amount: 30 },
+    { command: 'ChangeParty', operation: 'remove', actorId: 2 },
+    { command: 'Heal' },
+    { command: 'Heal', actorId: 1, restore: 'mp', amount: 12 },
+    {
+      command: 'Choices',
+      face: 'Elder',
+      text: 'Will you help?',
+      cancelOption: 2,
+      options: [
+        {
+          text: 'Yes',
+          commands: [{ command: 'Choices', options: [{ text: 'a' }, { text: 'b' }] }],
+        },
+        { text: 'No' },
+      ],
+    },
+    {
+      command: 'ConditionalBranch',
+      condition: { type: 'item', itemId: 4, count: 2 },
+      then: [],
+      else: [{ command: 'ConditionalBranch', condition: { type: 'gold', amount: 100 }, then: [] }],
+    },
     {
       command: 'ConditionalBranch',
       condition: { type: 'variable', variableId: 1, comparator: '<=', value: 3 },
@@ -190,6 +215,19 @@ describe('compact event commands', () => {
 })
 
 describe('flattenCommands', () => {
+  it('descends into what follows each choice', () => {
+    const [command] = EventCommandSchema.array().parse([
+      {
+        command: 'Choices',
+        options: [{ text: 'Yes', commands: [{ command: 'Wait', frames: 1 }] }, { text: 'No' }],
+      },
+    ])
+    expect(flattenCommands(command ? [command] : []).map((c) => c.command)).toEqual([
+      'Choices',
+      'Wait',
+    ])
+  })
+
   it('lists commands depth first, including both branch arms', () => {
     const commands = EventCommandSchema.array().parse([
       { command: 'Wait', frames: 1 },

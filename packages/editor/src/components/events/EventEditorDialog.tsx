@@ -35,7 +35,7 @@ import { projectActions } from '../../store/slices/project.ts'
 import { useAppDispatch, useAppSelector } from '../services.tsx'
 import { useLayoutMode } from '../useLayoutMode.ts'
 import { CommandList } from './CommandList.tsx'
-import { type EventForm, EventFormContext } from './eventFormContext.ts'
+import { type EventForm, EventFormContext, useEventForm } from './eventFormContext.ts'
 import { GraphicFields } from './GraphicFields.tsx'
 import { ConditionFields, NumberField, SchemaFields } from './SchemaFields.tsx'
 import {
@@ -69,6 +69,7 @@ const PageEditor = ({
   onChange: (page: EventPage) => void
 }) => {
   const [open, setOpen] = useState<string | null>(null)
+  const { names } = useEventForm()
   return (
     <Stack direction={{ xs: 'column', md: 'row' }} spacing={3}>
       <Stack spacing={2} sx={{ flex: 2, minWidth: 0 }}>
@@ -104,7 +105,10 @@ const PageEditor = ({
             size="small"
             startIcon={<AddIcon />}
             onClick={() => {
-              onChange({ ...page, conditions: [...page.conditions, blankCondition('switch')] })
+              onChange({
+                ...page,
+                conditions: [...page.conditions, blankCondition('switch', names)],
+              })
             }}
           >
             Add condition
@@ -266,7 +270,7 @@ const Editor = ({ map, stored }: { map: Tilemap; stored: MapEvent | undefined })
   const { compact } = useLayoutMode()
   const project = useAppSelector((state) => state.project.data)
   const paths = useAppSelector((state) => state.assets.paths)
-  const { meta, maps } = project
+  const { meta, maps, database } = project
   const [initial] = useState(stored)
   const [draft, setDraft] = useState(stored)
   // Only the names changed here, so saving does not undo a name given elsewhere meanwhile.
@@ -289,7 +293,13 @@ const Editor = ({ map, stored }: { map: Tilemap; stored: MapEvent | undefined })
       map,
       maps,
       assetPaths: paths,
-      names: { switches, variables, maps },
+      names: {
+        switches,
+        variables,
+        maps,
+        items: database.items,
+        actors: database.actors,
+      },
       known: {
         switch: knownIds(switches, collectIds(used, 'switchId')),
         variable: knownIds(variables, collectIds(used, 'variableId')),
@@ -298,7 +308,7 @@ const Editor = ({ map, stored }: { map: Tilemap; stored: MapEvent | undefined })
         setRenamed((names) => ({ ...names, [flag]: { ...names[flag], [id]: name } }))
       },
     }
-  }, [map, maps, meta, paths, renamed, draft])
+  }, [map, maps, meta, database, paths, renamed, draft])
 
   if (!initial || !draft) return null
 

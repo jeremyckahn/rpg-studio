@@ -96,7 +96,7 @@ Press a key or tap once (browsers block audio until you interact). Check the fil
 
 ### It works on desktop but not on my phone
 
-The game shows an on-screen D-pad and **A** button on touch devices. If they are not showing, the device did not report a touch screen. See [Mobile and Touch](mobile-and-touch.md).
+The game shows an on-screen D-pad and **A** and **B** buttons on touch devices. If they are not showing, the device did not report a touch screen. See [Mobile and Touch](mobile-and-touch.md).
 
 ## AI assistant
 

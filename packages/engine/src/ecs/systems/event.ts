@@ -7,7 +7,7 @@ import {
 } from '@rpgstudio/core'
 
 import { conditionHolds, createInterpreter, stepInterpreter } from '../../game/interpreter.ts'
-import { type GameInput, type Interpreter, type Runtime } from '../../game/types.ts'
+import { type GameInput, type Interpreter, NO_INPUT, type Runtime } from '../../game/types.ts'
 import { type Entity } from '../entity.ts'
 
 const eventById = (map: Tilemap, eventId: number): MapEvent | undefined =>
@@ -31,7 +31,7 @@ const startForeground = (
   const interpreter = createInterpreter(commands, eventId)
   rt.state.foreground = interpreter
   rt.bus.emit('eventStarted', { eventId })
-  if (stepInterpreter(rt, interpreter, false).finished) finishForeground(rt, interpreter)
+  if (stepInterpreter(rt, interpreter, NO_INPUT).finished) finishForeground(rt, interpreter)
 }
 
 /** Applies the active page of every event entity to its components. */
@@ -104,7 +104,7 @@ export const eventSystem = (rt: Runtime, input: GameInput): void => {
 
   // Parallel events run alongside everything else.
   for (const [eventId, interpreter] of state.background) {
-    if (stepInterpreter(rt, interpreter, false).finished) {
+    if (stepInterpreter(rt, interpreter, NO_INPUT).finished) {
       const event = eventById(state.map, eventId)
       const entity = [...rt.world.with('eventId')].find(
         (candidate) => candidate.eventId === eventId,
@@ -120,13 +120,13 @@ export const eventSystem = (rt: Runtime, input: GameInput): void => {
   let confirm = input.confirm
   if (state.foreground) {
     const foreground = state.foreground
-    const first = stepInterpreter(rt, foreground, confirm)
-    // Dismissing a message continues the event on the same tick, so closing the
-    // last message ends the event immediately.
-    const result = first.confirmUsed
-      ? { ...stepInterpreter(rt, foreground, false), confirmUsed: true }
+    const first = stepInterpreter(rt, foreground, input)
+    // Dismissing a message or picking an option continues the event on the same tick, so closing
+    // the last message ends the event immediately.
+    const result = first.inputUsed
+      ? { ...stepInterpreter(rt, foreground, NO_INPUT), inputUsed: true }
       : first
-    confirm = confirm && !result.confirmUsed
+    confirm = confirm && !result.inputUsed
     if (result.finished) finishForeground(rt, foreground)
     // Nothing new may start on the tick an event ends or while one runs.
     if (state.foreground || result.finished) return

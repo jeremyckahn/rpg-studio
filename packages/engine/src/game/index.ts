@@ -1,5 +1,7 @@
 export * from './clock.ts'
 export * from './game.ts'
 export * from './interpreter.ts'
+export * from './inventory.ts'
+export * from './menu.ts'
 export * from './party.ts'
 export * from './types.ts'

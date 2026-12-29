@@ -61,6 +61,7 @@ export interface PreviewReport {
     readonly message: string | null
     readonly eventRunning: boolean
     readonly gold: number
+    readonly inventory: Readonly<Record<string, number>>
   } | null
 }
 

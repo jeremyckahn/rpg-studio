@@ -73,6 +73,8 @@ export interface HeadlessGame {
   step: (direction: Direction) => SimulationResult
   /** Presses and releases the confirm button over one tick. */
   pressConfirm: () => SimulationResult
+  /** Moves the cursor of the open question to option `index` (from 0) and picks it. */
+  choose: (index: number) => SimulationResult
   /** Ticks until a step in flight finishes, with no input. */
   settle: () => SimulationResult
   /** Walks the shortest route to `target`, as an AI playtester would. */
@@ -112,6 +114,21 @@ export const createHeadlessGame = (
       game.tick(typeof input === 'function' ? input(game.state.tick) : input)
     }
     return { ticksRun: count, snapshot: game.snapshot() }
+  }
+
+  const choose: HeadlessGame['choose'] = (index) => {
+    const options = game.state.choices?.options.length ?? 0
+    if (!Number.isInteger(index) || index < 0 || index >= options) {
+      throw new RangeError(`There is no option ${index} to choose now`)
+    }
+    let ticks = 0
+    // A direction has to be let go before it counts again, as with a real key.
+    while (game.state.choices && game.state.choices.menu.index !== index) {
+      game.tick({ direction: ticks % 2 === 1 ? 'down' : null, confirm: false })
+      ticks += 1
+    }
+    game.tick({ direction: null, confirm: true })
+    return { ticksRun: ticks + 1, snapshot: game.snapshot() }
   }
 
   const settle: HeadlessGame['settle'] = () => {
@@ -183,6 +200,7 @@ export const createHeadlessGame = (
       simulateTicks(1, { direction, confirm: false })
       return settle()
     },
+    choose,
     pressConfirm: () => simulateTicks(1, { direction: null, confirm: true }),
     settle,
     walkTo,

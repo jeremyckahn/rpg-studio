@@ -14,10 +14,12 @@ const DIRECTION_KEYS: Readonly<Record<string, Direction>> = {
 }
 
 const CONFIRM_KEYS: ReadonlySet<string> = new Set(['Enter', 'Space', 'KeyZ'])
+// Not Escape: it leaves full screen in a browser and pauses the game in the editor's Play tab.
+const CANCEL_KEYS: ReadonlySet<string> = new Set(['Backspace', 'KeyX'])
 
 /** Anything that can supply the game's input once per tick. */
 export interface PlayerInput {
-  /** The input for the next tick. A confirm press is reported exactly once. */
+  /** The input for the next tick. A confirm or cancel press is reported exactly once. */
   poll: () => GameInput
   dispose: () => void
 }
@@ -25,9 +27,9 @@ export interface PlayerInput {
 export type KeyboardInput = PlayerInput
 
 /**
- * Combines input sources (keyboard and touch pad) into one. Every source is polled
+ * Combines input sources (keyboard, gamepad and touch pad) into one. Every source is polled
  * each tick so none keeps a stale press; the first source holding a direction wins,
- * and a confirm from any source counts.
+ * and a confirm or cancel from any source counts.
  */
 export const mergeInputs = (...sources: readonly PlayerInput[]): PlayerInput => ({
   poll: () => {
@@ -35,6 +37,7 @@ export const mergeInputs = (...sources: readonly PlayerInput[]): PlayerInput => 
     return {
       direction: polled.find((input) => input.direction !== null)?.direction ?? null,
       confirm: polled.some((input) => input.confirm),
+      cancel: polled.some((input) => input.cancel ?? false),
     }
   },
   dispose: () => {
@@ -51,7 +54,7 @@ export interface KeyTarget {
 }
 
 /**
- * Reads arrows/WASD for movement and Enter/Space/Z to confirm. When several
+ * Reads arrows/WASD for movement, Enter/Space/Z to confirm and X/Backspace to cancel. When several
  * direction keys are held the most recently pressed one wins, which feels
  * right when changing direction without lifting the previous key.
  */
@@ -60,6 +63,7 @@ export const createKeyboardInput = (target: KeyTarget): KeyboardInput => {
   /** A direction pressed since the last poll, so a tap shorter than one frame still counts. */
   let tapped: Direction | null = null
   let confirmPressed = false
+  let cancelPressed = false
 
   const onKeyDown = (event: KeyboardEvent): void => {
     // A chord belongs to the host page (undo, save, browser shortcuts), never to the game.
@@ -72,6 +76,9 @@ export const createKeyboardInput = (target: KeyTarget): KeyboardInput => {
     } else if (CONFIRM_KEYS.has(event.code)) {
       event.preventDefault()
       if (!event.repeat) confirmPressed = true
+    } else if (CANCEL_KEYS.has(event.code)) {
+      event.preventDefault()
+      if (!event.repeat) cancelPressed = true
     }
   }
   const onKeyUp = (event: KeyboardEvent): void => {
@@ -87,9 +94,14 @@ export const createKeyboardInput = (target: KeyTarget): KeyboardInput => {
 
   return {
     poll: () => {
-      const input: GameInput = { direction: held.at(-1) ?? tapped, confirm: confirmPressed }
+      const input: GameInput = {
+        direction: held.at(-1) ?? tapped,
+        confirm: confirmPressed,
+        cancel: cancelPressed,
+      }
       tapped = null
       confirmPressed = false
+      cancelPressed = false
       return input
     },
     dispose: () => {

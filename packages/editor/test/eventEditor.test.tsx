@@ -94,6 +94,52 @@ describe('the event editor', () => {
     expect(harness.events()).toBe(before)
   })
 
+  it('asks a question with more options, refused until each has a text', async () => {
+    const harness = openDoor()
+    const before = harness.events()
+    await addCommand('Choices')
+    type('Text', 'Buy it?')
+    await click('Add option')
+    await choose('Cancel button', 'Picks option 3')
+    await click('Save event')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Page 1, command 2, option 3/)
+    expect(harness.events()).toBe(before)
+
+    type('Option 3', 'Later')
+    await click('Delete option 1')
+    await click('Save event')
+    await closed()
+    expect(harness.events()[0]?.pages[0]?.commands[1]).toEqual({
+      command: 'Choices',
+      text: 'Buy it?',
+      cancelOption: 2,
+      options: [
+        { text: 'No', commands: [] },
+        { text: 'Later', commands: [] },
+      ],
+    })
+  })
+
+  it('puts commands that change items, gold and the party under an answer', async () => {
+    const harness = openDoor()
+    await addCommand('Choices')
+    await addCommand('Change items', 'Add command to when Yes')
+    type('Count', '2')
+    await addCommand('Heal', 'Add command to when No')
+    await choose('Actor', /^1\. /)
+    type('Amount', '5')
+    type('Amount', '')
+    await click('Save event')
+    await closed()
+    expect(harness.events()[0]?.pages[0]?.commands[1]).toMatchObject({
+      options: [
+        { commands: [{ command: 'ChangeItems', operation: 'give', itemId: 1, count: 2 }] },
+        // An amount that was emptied again is left out, not stored as a blank.
+        { commands: [{ command: 'Heal', actorId: 1, restore: 'all' }] },
+      ],
+    })
+  })
+
   it('reorders, duplicates and deletes commands', async () => {
     const harness = openDoor()
     await addCommand('Wait')

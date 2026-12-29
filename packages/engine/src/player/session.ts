@@ -8,6 +8,8 @@ import { type Game, createGame } from '../game/game.ts'
 import { type EngineCapabilities, createEnginePluginManager } from '../plugins/host.ts'
 import { createGameRenderer } from '../renderer/gameRenderer.ts'
 import { type TextureProvider } from '../renderer/textures.ts'
+import { createChoiceBox } from './choiceBox.ts'
+import { createGamepadInput } from './gamepad.ts'
 import { type KeyTarget, createKeyboardInput, mergeInputs } from './input.ts'
 import { createMessageBox } from './messageBox.ts'
 import { TOUCH_CONTROLS_HEIGHT, createTouchControls, hasCoarsePointer } from './touchControls.ts'
@@ -87,7 +89,7 @@ export interface PlayerSession {
 
 /**
  * Boots a game inside `root`: audio (unlocked by the first gesture), the PixiJS renderer, the
- * message box, keyboard and touch input, engine plugins, and a loop that advances the
+ * message and choice boxes, keyboard, gamepad and touch input, engine plugins, and a loop that advances the
  * simulation at a fixed 60 ticks per second.
  *
  * Everything environmental is a parameter, so the same code runs an exported game (data fetched
@@ -157,10 +159,19 @@ export const createPlayerSession = async (
   })
   // Nothing below can throw, so a failure above leaves no listener behind.
   const stopUnlock = installAudioUnlock(unlockTarget, () => audio.unlock())
-  let messageBox = createMessageBox(stage, current.game.bus)
+  const createBoxes = ({ bus }: Game): readonly { dispose: () => void }[] => [
+    createMessageBox(stage, bus),
+    createChoiceBox(stage, bus),
+  ]
+  let boxes = createBoxes(current.game)
+  const disposeBoxes = (): void => {
+    boxes.forEach((box) => {
+      box.dispose()
+    })
+  }
   const keyboard = createKeyboardInput(keyTarget)
   const touch = showTouchControls ? createTouchControls(root) : null
-  const input = touch ? mergeInputs(keyboard, touch) : keyboard
+  const input = mergeInputs(keyboard, createGamepadInput(), ...(touch ? [touch] : []))
   const clock = createFixedStepClock()
   let paused = false
   let stopped = false
@@ -254,8 +265,8 @@ export const createPlayerSession = async (
     const previous = current
     current = next
     renderer.setGame(next.game)
-    messageBox.dispose()
-    messageBox = createMessageBox(stage, next.game.bus)
+    disposeBoxes()
+    boxes = createBoxes(next.game)
     void previous.teardown()
     if (paused) await redraw()
     return ok(restored.success ? { restored: true } : { restored: false, reason: restored.error })
@@ -286,7 +297,7 @@ export const createPlayerSession = async (
       stopUnlock()
       portrait?.removeEventListener('change', reserveControlsSpace)
       input.dispose()
-      messageBox.dispose()
+      disposeBoxes()
       audio.stopAll()
       void current.teardown()
       renderer.destroy()

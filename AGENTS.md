@@ -80,7 +80,7 @@ failure, which once hid a failing `pnpm install` in this repo.
    `z.strictObject` so unknown (hallucinated) fields are rejected. Validate with
    `safeParse` at every boundary (file load, save restore, plugin registration,
    anything an AI sends). Never hand-write an interface that duplicates a schema.
-   The one exception, `ConditionalBranchCommand`, is explained in [docs/data-model.md](docs/data-model.md).
+   The exceptions, `ConditionalBranchCommand` and `ChoicesCommand`, are explained in [docs/data-model.md](docs/data-model.md).
 5. **ECS boundary validation.** Inside the engine tick there is no validation and
    systems mutate component objects directly. Validation happens where data enters.
 6. **Pixel-perfect rendering.** `scaleMode: 'nearest'`, no antialiasing, integer zoom.
@@ -226,7 +226,7 @@ These are all documented in detail in [docs/troubleshooting.md](docs/troubleshoo
 - **The engine's root entry must not import PixiJS** (it has to run in Node). A test
   enforces it; PixiJS code lives behind `@rpgstudio/engine/renderer|audio|player`.
 - **Declaration emit** chokes on inferred Redux slices and on recursive Zod schemas. The
-  fixes (explicit action-creator types, an explicit `ConditionalBranchCommand`) are
+  fixes (explicit action-creator types, explicit `ConditionalBranchCommand` and `ChoicesCommand` types) are
   load-bearing; read the comments before touching them.
 - **The end-to-end tests run the production build**, not `pnpm dev`. After changing source, run
   `pnpm build && pnpm build:app` before `pnpm test:e2e`, or you are testing the old code (the suite fails fast only when

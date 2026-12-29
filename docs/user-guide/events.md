@@ -43,16 +43,16 @@ Each of these is one step for **Undo**.
 
 At the top are the event's **name** (a label for you) and its cell. Below are the **pages** as tabs, with buttons to add, copy, move and delete a page. Each page has:
 
-- **Conditions**: when the page can be used. **Add condition** adds a check of a [switch or variable](#switches-and-variables); all of them must be true.
+- **Conditions**: when the page can be used. **Add condition** adds a check of a [switch, a variable, an item or gold](#conditions); all of them must be true.
 - **Behaviour**: the [trigger](#triggers) and whether the event is **solid**.
 - **Graphic**: a character sheet from your project, the size of one frame, and the frame. Click a frame in the picture to use it. **None** makes the event invisible.
 - **Commands**: what happens, from top to bottom.
 
 To build the commands:
 
-- **Add command** opens the menu of commands and adds the one you choose at the end. A **Conditional branch** has its own **Add command** under **Then** and under **Else**, and branches can hold more branches.
+- **Add command** opens the menu of commands and adds the one you choose at the end. A **Conditional branch** has its own **Add command** under **Then** and under **Else**, and branches can hold more branches. **Choices** has one for each answer; add, rename and delete the answers in its form.
 - Click a command to open its form, and again to close it. Under the form are **Insert below**, move up, move down, duplicate and delete.
-- Maps, sounds, switches and variables are picked from lists. Sounds come from your [assets](assets.md#audio-formats), so add the file first.
+- Maps, sounds, switches, variables, items and actors are picked from lists. Sounds come from your [assets](assets.md#audio-formats), so add the file first.
 
 **Save event** stores everything as **one undo step**. If something is missing or impossible, a red box says what and where (for example `Page 1, command 2, text: Too small`, or a transfer to a cell outside the map), and nothing is changed until you fix it. **Cancel** or Escape leaves the event as it was, and asks first if you changed something. Saving the project (Ctrl+S) waits until you have saved or cancelled the event.
 
@@ -66,7 +66,7 @@ Events are stored as JSON, and **Events (JSON)** in the **Properties** panel, fo
    - everything is accepted, and the whole list is replaced in **one undo step**; or
    - a red box lists up to three problems with their location (for example `events.0.pages.0.commands.0.text: Too small`). Nothing changes until it is fixed.
 
-Rules the editor enforces: valid JSON; every field has the right type and range; **unknown fields are rejected** (so a typo like `"triger"` is caught instead of being silently ignored); event ids are unique on the map; events sit inside the map; any `TransferPlayer` targets a map and cell that exist.
+Rules the editor enforces: valid JSON; every field has the right type and range; **unknown fields are rejected** (so a typo like `"triger"` is caught instead of being silently ignored); event ids are unique on the map; events sit inside the map; any `TransferPlayer` targets a map and cell that exist; items and actors exist in the database.
 
 The rest of this page describes the parts of an event and shows them as JSON. The forms have the same fields under the same names, written as words (`TransferPlayer` is **Transfer player**).
 
@@ -120,6 +120,8 @@ The rest of this page describes the parts of an event and shows them as JSON. Th
 | `autorun`  | Immediately, whenever nothing else is running, and **again and again** until the page stops being eligible                                       | Opening cutscenes, forced scenes       |
 | `parallel` | Runs in the background every tick, alongside everything else, and restarts when it finishes                                                      | Ambient effects and timers             |
 
+A **parallel** page cannot show messages or ask questions: the player could never answer them. Set a switch there and let an autorun page do the talking.
+
 > **Autorun warning:** an autorun page keeps starting until it is no longer eligible, and the player cannot move while it runs. **Always** end an autorun page by setting a switch that a condition on that page checks (see the cutscene recipe), or the game will be stuck.
 
 While an event is running, the player cannot move; it blocks input until its commands finish. `ShowText` waits for the player to confirm.
@@ -140,17 +142,21 @@ Events with no `graphic` are invisible but still work: useful for trigger zones.
 
 ## Conditions
 
-A condition checks a [switch or variable](#switches-and-variables):
+A condition checks a [switch or variable](#switches-and-variables), or what the party carries:
 
 ```json
 [
   { "type": "switch", "switchId": 1, "equals": true },
-  { "type": "variable", "variableId": 2, "comparator": ">=", "value": 3 }
+  { "type": "variable", "variableId": 2, "comparator": ">=", "value": 3 },
+  { "type": "item", "itemId": 1, "count": 2 },
+  { "type": "gold", "amount": 50 }
 ]
 ```
 
 - `switch`: `equals` is `true` (the default) or `false`.
 - `variable`: `comparator` is one of `==`, `!=`, `>`, `>=`, `<`, `<=`; `value` is a whole number.
+- `item`: the party has **at least** `count` (default 1) of the item.
+- `gold`: the party has **at least** `amount` gold.
 
 Put conditions in a page's `conditions` list (all must hold) or inside a `ConditionalBranch` command.
 
@@ -231,6 +237,67 @@ Pauses the event for that many frames; the game runs at **60 frames per second**
 ```
 
 Runs `then` if the condition holds, otherwise `else` (optional, defaults to nothing). Branches can contain any commands, including more branches.
+
+### Choices
+
+```json
+[
+  {
+    "command": "Choices",
+    "face": "Innkeeper",
+    "text": "Stay the night?",
+    "cancelOption": 2,
+    "options": [
+      { "text": "Yes", "commands": [{ "command": "Heal" }] },
+      { "text": "No", "commands": [{ "command": "ShowText", "text": "Another time, then." }] }
+    ]
+  }
+]
+```
+
+Asks a question with **2 to 6** answers and waits for the player, who moves with up and down and confirms. The commands of the chosen answer run, then the event goes on with what comes after the question.
+
+- `text` is the question and `face` the speaker; both are optional.
+- `cancelOption` (**Cancel button** in the form) is the number of the answer that the cancel button gives, counted from 1. Leave it out and the player has to choose.
+- An answer is 1 to 64 characters. One without commands simply goes on.
+
+### ChangeItems
+
+```json
+[
+  { "command": "ChangeItems", "operation": "give", "itemId": 1, "count": 3 },
+  { "command": "ChangeItems", "operation": "take", "itemId": 1 }
+]
+```
+
+Gives the party items from the [database](database.md) or takes them away. `operation` is `give` (the default) or `take`, and `count` is 1 to 99 (default 1). The party carries at most 99 of each item; taking more than it has leaves none. The player is not told, so add a message. An item that an event uses cannot be deleted from the database.
+
+### ChangeGold
+
+```json
+[{ "command": "ChangeGold", "operation": "take", "amount": 30 }]
+```
+
+Gives (`give`, the default) or takes gold. The party never has less than 0: check with a `gold` condition first if it must be able to pay.
+
+### ChangeParty
+
+```json
+[
+  { "command": "ChangeParty", "operation": "add", "actorId": 1 },
+  { "command": "ChangeParty", "operation": "remove", "actorId": 1 }
+]
+```
+
+An actor joins the end of the party or leaves it. The first time, they come at their initial level; someone who left and returns is as they were. The last member never leaves. The player looks like the party's first member.
+
+### Heal
+
+```json
+[{ "command": "Heal" }, { "command": "Heal", "actorId": 1, "restore": "hp", "amount": 50 }]
+```
+
+Restores HP and MP. Everyone is healed unless `actorId` names one party member, and fully unless `amount` says how much. `restore` is `all` (HP and MP, the default), `hp` or `mp`.
 
 ## Recipes
 
@@ -317,6 +384,7 @@ Page 1 is the closed chest; page 2 takes over once switch 1 is on. This chest us
         },
         "commands": [
           { "command": "PlaySE", "name": "chest" },
+          { "command": "ChangeItems", "itemId": 1 },
           { "command": "SetSwitch", "switchId": 1, "value": true },
           { "command": "ShowText", "text": "You found a Potion!" }
         ]
@@ -338,7 +406,80 @@ Page 1 is the closed chest; page 2 takes over once switch 1 is on. This chest us
 ]
 ```
 
-(There is no command to give items yet; see [Current Limitations](current-limitations.md). The message and switch are how you track it for now.)
+### A shop
+
+A question with the prices, and a check that the party can pay:
+
+```json
+[
+  {
+    "id": 6,
+    "name": "Shopkeeper",
+    "x": 10,
+    "y": 4,
+    "pages": [
+      {
+        "commands": [
+          {
+            "command": "Choices",
+            "face": "Shopkeeper",
+            "text": "A potion for 20 gold?",
+            "cancelOption": 2,
+            "options": [
+              {
+                "text": "Buy",
+                "commands": [
+                  {
+                    "command": "ConditionalBranch",
+                    "condition": { "type": "gold", "amount": 20 },
+                    "then": [
+                      { "command": "ChangeGold", "operation": "take", "amount": 20 },
+                      { "command": "ChangeItems", "itemId": 1 },
+                      { "command": "ShowText", "face": "Shopkeeper", "text": "Thank you!" }
+                    ],
+                    "else": [
+                      {
+                        "command": "ShowText",
+                        "face": "Shopkeeper",
+                        "text": "Come back with gold."
+                      }
+                    ]
+                  }
+                ]
+              },
+              { "text": "Leave", "commands": [] }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
+```
+
+### A locked door
+
+Page 1 is locked. Page 2 needs the key (item 1 here) and opens the way:
+
+```json
+[
+  {
+    "id": 7,
+    "name": "Locked door",
+    "x": 6,
+    "y": 2,
+    "pages": [
+      { "commands": [{ "command": "ShowText", "text": "It is locked." }] },
+      {
+        "conditions": [{ "type": "item", "itemId": 1 }],
+        "trigger": "touch",
+        "solid": false,
+        "commands": [{ "command": "ShowText", "text": "The key fits." }]
+      }
+    ]
+  }
+]
+```
 
 ### An opening cutscene that plays once
 

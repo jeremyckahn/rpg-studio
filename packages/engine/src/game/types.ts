@@ -2,6 +2,7 @@ import { type Direction, type EventCommand, type Project, type Tilemap } from '@
 import { type Rng } from '@rpgstudio/core'
 import { type World } from 'miniplex'
 
+import { type Menu } from './menu.ts'
 import { type Entity } from '../ecs/entity.ts'
 import { type EventBus } from '@rpgstudio/core'
 
@@ -9,10 +10,11 @@ import { type EventBus } from '@rpgstudio/core'
 export const TICKS_PER_SECOND = 60
 export const DEFAULT_PLAYER_SPEED = 4
 
-/** What the player is doing this tick. `confirm` is true only on the tick of the press. */
+/** What the player is doing this tick. `confirm` and `cancel` are true only on the tick of the press. */
 export interface GameInput {
   readonly direction: Direction | null
   readonly confirm: boolean
+  readonly cancel?: boolean
 }
 
 export const NO_INPUT: GameInput = { direction: null, confirm: false }
@@ -28,6 +30,14 @@ export interface PartyMember {
 export interface GameMessage {
   readonly face: string | undefined
   readonly text: string
+}
+
+/** A question an event is asking. `menu.index` is the option the cursor is on. */
+export interface ChoicePrompt {
+  readonly face: string | undefined
+  readonly text: string | undefined
+  readonly options: readonly string[]
+  readonly menu: Menu
 }
 
 export type AudioTier = 'bgm' | 'bgs' | 'me' | 'se'
@@ -47,11 +57,18 @@ export interface AudioPort {
 export interface GameEventMap {
   message: GameMessage
   messageClosed: void
+  choices: ChoicePrompt
+  choiceMoved: ChoicePrompt
+  /** `index` is the option that was picked, counted from 0. */
+  choicesClosed: { readonly index: number }
   mapLoaded: { readonly mapId: number }
   eventStarted: { readonly eventId: number | null }
   eventFinished: { readonly eventId: number | null }
   switchChanged: { readonly switchId: number; readonly value: boolean }
   variableChanged: { readonly variableId: number; readonly value: number }
+  itemsChanged: { readonly itemId: number; readonly count: number }
+  goldChanged: { readonly gold: number }
+  partyChanged: { readonly actorIds: readonly number[] }
   /** Fired once per completed step of any entity. */
   stepped: { readonly entity: Entity }
   loaded: void
@@ -62,7 +79,7 @@ export interface Interpreter {
   readonly sourceEventId: number | null
   readonly stack: Frame[]
   waitTicks: number
-  waitingForMessage: boolean
+  waitingFor: 'message' | 'choice' | null
 }
 
 export interface Frame {
@@ -86,8 +103,11 @@ export interface GameState {
   inventory: Record<number, number>
   gold: number
   party: PartyMember[]
+  /** Members who left; they keep their level in case they return. */
+  reserve: PartyMember[]
   rng: Rng
   message: GameMessage | null
+  choices: ChoicePrompt | null
   foreground: Interpreter | null
   background: Map<number, Interpreter>
   steps: EntityStep[]

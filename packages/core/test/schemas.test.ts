@@ -15,6 +15,7 @@ import {
   SaveStateSchema,
   SkillSchema,
   TilemapSchema,
+  createStarterProject,
 } from '../src'
 import { emptyLayerData, growth, stats, validMap, validProject } from './fixtures'
 
@@ -228,6 +229,35 @@ describe('event schemas', () => {
     expect(EventCommandSchema.safeParse(poisoned).success).toBe(false)
   })
 
+  it('bounds choices, and refuses a cancel option that is not there', () => {
+    const ask = (count: number, extra: object = {}) =>
+      EventCommandSchema.safeParse({
+        command: 'Choices',
+        options: Array.from({ length: count }, (_, index) => ({ text: `Option ${index + 1}` })),
+        ...extra,
+      })
+    expect([1, 2, 6, 7].map((count) => ask(count).success)).toEqual([false, true, true, false])
+    expect(ask(2, { cancelOption: 2 }).success).toBe(true)
+    const wrong = ask(2, { cancelOption: 3 })
+    expect(wrong.error?.issues[0]).toMatchObject({
+      path: ['cancelOption'],
+      message: 'There is no such option',
+    })
+    expect(
+      EventCommandSchema.safeParse({ command: 'Choices', options: [{ text: '' }, { text: 'b' }] })
+        .success,
+    ).toBe(false)
+  })
+
+  it('bounds items, gold and healing', () => {
+    const accepts = (command: object) => EventCommandSchema.safeParse(command).success
+    expect(accepts({ command: 'ChangeItems', itemId: 1, count: 99 })).toBe(true)
+    expect(accepts({ command: 'ChangeItems', itemId: 1, count: 0 })).toBe(false)
+    expect(accepts({ command: 'ChangeGold', amount: 0 })).toBe(false)
+    expect(accepts({ command: 'Heal', restore: 'soul' })).toBe(false)
+    expect(accepts({ command: 'ChangeParty', operation: 'add' })).toBe(false)
+  })
+
   it('defaults event pages to action-triggered, solid and empty', () => {
     expect(EventPageSchema.parse({})).toEqual({
       conditions: [],
@@ -313,6 +343,37 @@ describe('ProjectSchema', () => {
       },
     }
     expect(ProjectSchema.safeParse(withDrop).success).toBe(false)
+  })
+
+  it('rejects commands and conditions that name missing items and actors, however deep', () => {
+    const starter = createStarterProject('Refs')
+    const check = (page: object) =>
+      ProjectSchema.safeParse({
+        ...starter,
+        maps: starter.maps.map((map) => ({
+          ...map,
+          events: [{ id: 1, x: 0, y: 0, pages: [page] }],
+        })),
+      }).error?.issues.map((issue) => issue.message)
+    const missing = (what: string) => [`Event 1 on map 1 refers to missing ${what}`]
+    const inChoice = (command: object) => ({
+      commands: [
+        { command: 'Choices', options: [{ text: 'a', commands: [command] }, { text: 'b' }] },
+      ],
+    })
+    expect(check(inChoice({ command: 'ChangeItems', itemId: 1 }))).toBeUndefined()
+    expect(check(inChoice({ command: 'ChangeItems', itemId: 9 }))).toEqual(missing('item 9'))
+    expect(check(inChoice({ command: 'ChangeParty', actorId: 9 }))).toEqual(missing('actor 9'))
+    expect(check({ commands: [{ command: 'Heal' }] })).toBeUndefined()
+    expect(check({ commands: [{ command: 'Heal', actorId: 7 }] })).toEqual(missing('actor 7'))
+    expect(check({ conditions: [{ type: 'item', itemId: 8 }] })).toEqual(missing('item 8'))
+    expect(
+      check({
+        commands: [
+          { command: 'ConditionalBranch', condition: { type: 'item', itemId: 8 }, then: [] },
+        ],
+      }),
+    ).toEqual(missing('item 8'))
   })
 
   it('rejects transfer commands that point at missing maps or outside the map', () => {

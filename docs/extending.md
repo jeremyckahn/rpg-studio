@@ -53,12 +53,14 @@ A table touches several enumerations, all of which are deliberate single sources
 2. `core/src/events/compact.ts`: add a code to `COMMAND_CODES` (its `satisfies` clause fails until you do), then a
    case in `compileCommand` and in `expandCommand`.
 3. `engine/src/game/interpreter.ts`: add a case to `execute` (the `switch` is exhaustive). Decide whether the
-   command blocks: set `interpreter.waitTicks` or `waitingForMessage` to block, otherwise it runs inline.
+   command blocks: set `interpreter.waitTicks` or `waitingFor` to block (and add it to `NEEDS_ANSWER` in `editor/src/ai/projectCheck.ts` if it waits for the player), otherwise it runs inline.
    Use `rt.audio`, `rt.bus`, `setSwitch`/`setVariable` helpers; do not read clocks or randomness except `state.rng`.
 4. The event editor needs nothing: its menu entry, form and one-line summary come from the schema
    (`editor/src/components/events/schemaForm.ts`). Optionally add a nicer summary to `describeCommand`, useful starting values to
    `blankCommand`, a label to `LABELS` in `SchemaFields.tsx`, or a picker in its `Field`.
-5. If it references other project data (a map, an item), extend `validateProject` so dangling references are rejected.
+   A command that holds other commands needs more: a head schema and an explicit type beside `ChoicesCommand`, a case in `nestedCommands`
+   (`core/src/events/walk.ts`) and one in `branchesOf` (`schemaForm.ts`).
+5. If it references other project data, dangling references must be rejected: `itemId` and `actorId` fields already are; for anything else extend `validateProject`.
 6. Docs: the command table **and** the compact-code list in `data-model.md` §5 (the docs test checks both). Tests: schema accept/reject (`core/test/schemas.test.ts`), compact
    round-trip (`core/test/events.test.ts`, add it to the `commands` list there), engine behaviour
    (`engine/test/events.test.ts`, using `solo([...])`).

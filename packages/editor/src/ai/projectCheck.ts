@@ -1,5 +1,7 @@
 import {
+  type Condition,
   type EventCommand,
+  type EventCommandName,
   type MapEvent,
   type Point,
   type Project,
@@ -226,31 +228,81 @@ const movementFindings = (project: Project): ProjectFinding[] => {
   })
 }
 
+/** What can put a page out of effect: changes to anything a condition checks, or leaving the map. */
+const ENDS_AUTORUN: ReadonlySet<EventCommandName> = new Set<EventCommandName>([
+  'SetSwitch',
+  'SetVariable',
+  'ChangeItems',
+  'ChangeGold',
+  'TransferPlayer',
+])
+
+/** Commands that wait for the player, who never gets to answer one in the background. */
+const NEEDS_ANSWER: ReadonlySet<EventCommandName> = new Set<EventCommandName>([
+  'ShowText',
+  'Choices',
+])
+
+const parallelFindings = (project: Project): ProjectFinding[] =>
+  allEvents(project).flatMap(({ map, event }) =>
+    event.pages.flatMap((page, index) => {
+      if (page.trigger !== 'parallel') return []
+      const stuck = flattenCommands(page.commands).find(({ command }) => NEEDS_ANSWER.has(command))
+      return stuck
+        ? [
+            error(
+              `${placeOf(map, event)}, page ${index + 1}: ${stuck.command} in a parallel page waits for ever, because the player cannot answer it; use autorun, action or touch`,
+            ),
+          ]
+        : []
+    }),
+  )
+
 const autorunFindings = (project: Project): ProjectFinding[] =>
   allEvents(project).flatMap(({ map, event }) =>
     event.pages.flatMap((page, index) => {
       if (page.trigger !== 'autorun') return []
       const ends = flattenCommands(page.commands).some((command) =>
-        ['SetSwitch', 'SetVariable', 'TransferPlayer'].includes(command.command),
+        ENDS_AUTORUN.has(command.command),
       )
       return ends
         ? []
         : [
             error(
-              `${placeOf(map, event)}, page ${index + 1}: this autorun never sets a switch or variable, so it repeats for ever and the player can never move`,
+              `${placeOf(map, event)}, page ${index + 1}: this autorun never sets a switch or variable, nor changes items or gold, so it repeats for ever and the player can never move`,
             ),
           ]
     }),
   )
 
-const switchFindings = (project: Project): ProjectFinding[] => {
-  const commands = allEvents(project).flatMap(({ event }) => commandsOf(event))
-  const conditions = [
-    ...allEvents(project).flatMap(({ event }) => event.pages.flatMap((page) => page.conditions)),
-    ...commands.flatMap((command) =>
-      command.command === 'ConditionalBranch' ? [command.condition] : [],
+const allCommands = (project: Project): readonly EventCommand[] =>
+  allEvents(project).flatMap(({ event }) => commandsOf(event))
+
+const allConditions = (project: Project): readonly Condition[] => [
+  ...allEvents(project).flatMap(({ event }) => event.pages.flatMap((page) => page.conditions)),
+  ...allCommands(project).flatMap((command) =>
+    command.command === 'ConditionalBranch' ? [command.condition] : [],
+  ),
+]
+
+const itemFindings = (project: Project): ProjectFinding[] => {
+  if (project.meta.plugins.length > 0) return []
+  const given = new Set(
+    allCommands(project).flatMap((command) =>
+      command.command === 'ChangeItems' && command.operation === 'give' ? [command.itemId] : [],
     ),
-  ]
+  )
+  const checked = new Set(
+    allConditions(project).flatMap((c) => (c.type === 'item' ? [c.itemId] : [])),
+  )
+  return project.database.items
+    .filter((item) => checked.has(item.id) && !given.has(item.id))
+    .map((item) => warning(`Item ${item.id} "${item.name}" is checked, but nothing ever gives it`))
+}
+
+const switchFindings = (project: Project): ProjectFinding[] => {
+  const commands = allCommands(project)
+  const conditions = allConditions(project)
   // A plugin may set or read anything, so nothing can be said about a project that has one.
   if (project.meta.plugins.length > 0) return []
   const set = new Set(
@@ -280,10 +332,12 @@ export const checkProject = (project: Project, assets: AssetReader): readonly Pr
     ...findGameProblems(project, assets).map(error),
     ...movementFindings(project),
     ...autorunFindings(project),
+    ...parallelFindings(project),
     ...sheetFindings(project, assets),
     ...tileFindings(project, assets),
     ...audioFindings(project, (path) => paths.has(path)),
     ...switchFindings(project),
+    ...itemFindings(project),
   ]
   const unique = [...new Map(findings.map((finding) => [finding.text, finding])).values()]
   return [

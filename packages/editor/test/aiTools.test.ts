@@ -606,6 +606,30 @@ describe('checkProject', () => {
     expect(text).toMatch(/Switch 6 is set, but nothing ever checks it/)
   })
 
+  it('finds questions in the background, which nobody can answer', () => {
+    const commands = [{ command: 'Choices', options: [{ text: 'a' }, { text: 'b' }] }]
+    expect(check((project) => withEvent(project, { trigger: 'parallel', commands }))).toMatch(
+      /error: .*Choices in a parallel page waits for ever/,
+    )
+    expect(check((project) => withEvent(project, { commands }))).toBe('')
+  })
+
+  it('knows that items can end a cutscene, and finds items nobody gives', () => {
+    const page = (command: object) => ({
+      trigger: 'autorun',
+      conditions: [{ type: 'item', itemId: 1 }],
+      commands: [command],
+    })
+    expect(
+      check((project) =>
+        withEvent(project, page({ command: 'ChangeItems', operation: 'take', itemId: 1 })),
+      ),
+    ).toMatch(/^warning: Item 1 "[^"]+" is checked, but nothing ever gives it$/)
+    expect(
+      check((project) => withEvent(project, page({ command: 'ChangeItems', itemId: 1 }))),
+    ).toBe('')
+  })
+
   it('finds places the player is stuck in or cannot get to', () => {
     const walled = check((project) => ({
       ...project,

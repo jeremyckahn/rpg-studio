@@ -16,8 +16,8 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 ## Events and game systems
 
 - **No battles.** The database has enemies, skills, items and classes, but there is no battle system yet.
-- No menus, inventory or equipment screens, shops, or a save/load screen in the player.
-- Events have commands for **messages, switches, variables, map transfers, sound and music, waiting and branches**. Not yet: giving or taking items or gold, changing the party, moving or turning events, showing pictures, choices ("Yes / No"), loops, and labels.
+- No menus, inventory or equipment screens, shop screens, or a save/load screen in the player. A shop or an inn can be built from a [question](events.md#a-shop) in an event.
+- Events have commands for **messages, switches, variables, map transfers, sound and music, waiting, branches, questions, items, gold, the party and healing**. Not yet: moving or turning events, showing pictures, loops, and labels.
 - In the event editor, commands move up and down within their own list. To move one into or out of a branch, add it again there or use the [JSON view](events.md#the-json-view).
 - The map marks events with a box; it does not draw their pictures. Use the Play tab to see them.
 - The game view is **20×15 tiles**, the same in portrait and landscape.

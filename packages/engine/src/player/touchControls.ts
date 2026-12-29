@@ -24,7 +24,7 @@ export const hasCoarsePointer = (target: Pick<Window, 'matchMedia'>): boolean =>
   typeof target.matchMedia === 'function' && target.matchMedia('(pointer: coarse)').matches
 
 export interface TouchControls extends PlayerInput {
-  /** The overlay holding the pad and the action button. */
+  /** The overlay holding the pad and the two buttons. */
   readonly element: HTMLElement
 }
 
@@ -43,9 +43,10 @@ const BASE = 'rgba(255,255,255,0.18)'
 const ACTIVE = 'rgba(255,255,255,0.42)'
 
 /**
- * A virtual D-pad and an action button for touch screens. The pad is one surface rather
+ * A virtual D-pad, an action button and a cancel button for touch screens. The pad is one surface rather
  * than four buttons, so sliding a thumb from one direction to another needs no lift.
- * The action button is the same as pressing Enter: it talks to NPCs and advances messages.
+ * The action button is the same as pressing Enter: it talks to NPCs and advances messages. The
+ * cancel button leaves a menu or a question.
  */
 export const createTouchControls = (parent: HTMLElement): TouchControls => {
   const doc = parent.ownerDocument
@@ -95,18 +96,28 @@ export const createTouchControls = (parent: HTMLElement): TouchControls => {
     pad.append(node)
     return { direction, node }
   })
-  const action = surface('Action', 84, '50%')
-  action.textContent = 'A'
-  action.style.display = 'flex'
-  action.style.alignItems = 'center'
-  action.style.justifyContent = 'center'
-  element.append(pad, action)
+  const button = (label: string, letter: string, size: number): HTMLElement => {
+    const node = surface(label, size, '50%')
+    node.textContent = letter
+    node.style.display = 'flex'
+    node.style.alignItems = 'center'
+    node.style.justifyContent = 'center'
+    return node
+  }
+  const action = button('Action', 'A', 84)
+  const cancel = button('Cancel', 'B', 56)
+  cancel.style.marginTop = '72px'
+  const buttons = doc.createElement('div')
+  buttons.style.cssText = 'display:flex;align-items:center;gap:12px'
+  buttons.append(cancel, action)
+  element.append(pad, buttons)
   parent.append(element)
 
   let held: Direction | null = null
   /** A direction pressed since the last poll, so a tap shorter than one frame still counts. */
   let tapped: Direction | null = null
   let confirmPressed = false
+  let cancelPressed = false
   let padPointer: number | null = null
 
   const show = (direction: Direction | null): void => {
@@ -159,6 +170,15 @@ export const createTouchControls = (parent: HTMLElement): TouchControls => {
     action.style.background = BASE
   }
 
+  const onCancelDown = (event: PointerEvent): void => {
+    event.preventDefault()
+    cancelPressed = true
+    cancel.style.background = ACTIVE
+  }
+  const onCancelUp = (): void => {
+    cancel.style.background = BASE
+  }
+
   pad.addEventListener('pointerdown', onPadDown)
   pad.addEventListener('pointermove', onPadMove)
   pad.addEventListener('pointerup', release)
@@ -166,13 +186,21 @@ export const createTouchControls = (parent: HTMLElement): TouchControls => {
   action.addEventListener('pointerdown', onActionDown)
   action.addEventListener('pointerup', onActionUp)
   action.addEventListener('pointercancel', onActionUp)
+  cancel.addEventListener('pointerdown', onCancelDown)
+  cancel.addEventListener('pointerup', onCancelUp)
+  cancel.addEventListener('pointercancel', onCancelUp)
 
   return {
     element,
     poll: () => {
-      const input = { direction: held ?? tapped, confirm: confirmPressed }
+      const input = {
+        direction: held ?? tapped,
+        confirm: confirmPressed,
+        cancel: cancelPressed,
+      }
       tapped = null
       confirmPressed = false
+      cancelPressed = false
       return input
     },
     dispose: () => {
@@ -183,6 +211,9 @@ export const createTouchControls = (parent: HTMLElement): TouchControls => {
       action.removeEventListener('pointerdown', onActionDown)
       action.removeEventListener('pointerup', onActionUp)
       action.removeEventListener('pointercancel', onActionUp)
+      cancel.removeEventListener('pointerdown', onCancelDown)
+      cancel.removeEventListener('pointerup', onCancelUp)
+      cancel.removeEventListener('pointercancel', onCancelUp)
       element.remove()
     },
   }

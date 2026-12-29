@@ -1,4 +1,6 @@
 export * from './bundle.ts'
+export * from './choiceBox.ts'
+export * from './gamepad.ts'
 export * from './input.ts'
 export * from './main.ts'
 export * from './messageBox.ts'

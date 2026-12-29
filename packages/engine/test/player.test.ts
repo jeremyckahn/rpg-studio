@@ -7,9 +7,11 @@ import {
 } from '@rpgstudio/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { type GameEventMap } from '../src'
+import { type GameEventMap, createMenu } from '../src'
 import {
   createKeyboardInput,
+  createChoiceBox,
+  createGamepadInput,
   createMessageBox,
   loadEnginePlugins,
   loadGameBundle,
@@ -31,7 +33,7 @@ const press = (
 describe('keyboard input', () => {
   it('reports nothing when idle', () => {
     const input = createKeyboardInput(new EventTarget() as never)
-    expect(input.poll()).toEqual({ direction: null, confirm: false })
+    expect(input.poll()).toEqual({ direction: null, confirm: false, cancel: false })
   })
 
   it('maps arrows and WASD, holding while the key is down', () => {
@@ -87,7 +89,7 @@ describe('keyboard input', () => {
       const arrow = press(target, 'keydown', 'ArrowLeft', false, modifiers)
       expect(undo.defaultPrevented).toBe(false)
       expect(arrow.defaultPrevented).toBe(false)
-      expect(input.poll()).toEqual({ direction: null, confirm: false })
+      expect(input.poll()).toEqual({ direction: null, confirm: false, cancel: false })
     },
   )
 
@@ -100,12 +102,86 @@ describe('keyboard input', () => {
     expect(input.poll().direction).toBeNull()
   })
 
+  it('reports X and Backspace as cancel, once per press', () => {
+    const target = new EventTarget()
+    const input = createKeyboardInput(target as never)
+    ;['KeyX', 'Backspace'].forEach((code) => {
+      press(target, 'keydown', code)
+      expect(input.poll().cancel).toBe(true)
+      press(target, 'keydown', code, true)
+      expect(input.poll().cancel).toBe(false)
+    })
+  })
+
   it('stops listening when disposed', () => {
     const target = new EventTarget()
     const input = createKeyboardInput(target as never)
     input.dispose()
     press(target, 'keydown', 'ArrowUp')
     expect(input.poll().direction).toBeNull()
+  })
+})
+
+describe('gamepad input', () => {
+  const pad = (buttons: readonly number[], axes: readonly number[] = [0, 0]) => ({
+    axes,
+    buttons: Array.from({ length: 17 }, (_, index) => ({
+      pressed: buttons.includes(index),
+      touched: false,
+      value: 0,
+    })),
+  })
+  /** Polls once for each reading and lists the inputs. */
+  const polls = (...readings: readonly ReturnType<typeof pad>[]) => {
+    let index = 0
+    const gamepad = createGamepadInput(() => [null, readings[index++] ?? null])
+    return readings.map(() => gamepad.poll())
+  }
+
+  it('reports a button once per press, but not one held since before the game', () => {
+    const inputs = polls(pad([0]), pad([0]), pad([]), pad([0]), pad([0]), pad([1]))
+    expect(inputs.map((input) => input.confirm)).toEqual([false, false, false, true, false, false])
+    expect(inputs.map((input) => input.cancel)).toEqual([false, false, false, false, false, true])
+  })
+
+  it('steers with the D-pad or the stick, which has a dead zone', () => {
+    const inputs = polls(
+      pad([12]),
+      pad([], [0.9, 0.2]),
+      pad([], [-0.1, -0.8]),
+      pad([], [0.3, 0.3]),
+      pad([14], [0.9, 0]),
+    )
+    expect(inputs.map((input) => input.direction)).toEqual(['up', 'right', 'up', null, 'left'])
+  })
+
+  it('is silent where there are no gamepads', () => {
+    expect(createGamepadInput().poll()).toEqual({ direction: null, confirm: false, cancel: false })
+  })
+})
+
+describe('choice box', () => {
+  it('shows the options with the cursor, follows it, and closes', () => {
+    const bus = createEventBus<GameEventMap>()
+    const parent = document.createElement('div')
+    const box = createChoiceBox(parent, bus)
+    const prompt = (index: number) => ({
+      face: 'Elder',
+      text: '<b>Help</b>?',
+      options: ['Yes', 'No'],
+      menu: { ...createMenu(2), index },
+    })
+    const selected = () => parent.querySelector('[aria-selected="true"]')?.textContent
+    bus.emit('choices', prompt(0))
+    expect(box.element.style.display).toBe('block')
+    expect(box.element.textContent).toBe('Elder: <b>Help</b>?YesNo')
+    expect(selected()).toBe('Yes')
+    bus.emit('choiceMoved', prompt(1))
+    expect(selected()).toBe('No')
+    bus.emit('choicesClosed', { index: 1 })
+    expect(box.element.style.display).toBe('none')
+    box.dispose()
+    expect(parent.children).toHaveLength(0)
   })
 })
 

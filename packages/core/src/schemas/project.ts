@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { flattenCommands } from '../events/walk.ts'
+import { type Condition, type EventCommand } from './event.ts'
 import { ActorSchema, ClassSchema } from './actor.ts'
 import { DirectionSchema, IdSchema, NameSchema, hasUniqueIds } from './common.ts'
 import { EnemySchema, ItemSchema, SkillSchema } from './item.ts'
@@ -90,6 +91,18 @@ const ProjectShapeSchema = z.strictObject({
   maps: z.array(TilemapSchema),
 })
 
+/** The database records a command or condition names, so a missing one can be reported. */
+const referencesOf = (
+  source: Condition | EventCommand,
+): readonly { readonly table: 'actors' | 'items'; readonly id: number }[] => [
+  ...('itemId' in source ? [{ table: 'items' as const, id: source.itemId }] : []),
+  ...('actorId' in source && source.actorId !== undefined
+    ? [{ table: 'actors' as const, id: source.actorId }]
+    : []),
+  ...('condition' in source ? referencesOf(source.condition) : []),
+]
+const RECORD_NAMES = { actors: 'actor', items: 'item' } as const
+
 const validateProject = ({
   meta,
   database,
@@ -142,6 +155,21 @@ const validateProject = ({
                 message: `Class ${actorClass.id} learns missing skill ${learning.skillId}`,
               },
             ],
+      ),
+    ),
+    ...maps.flatMap((map, mapIndex) =>
+      map.events.flatMap((event, eventIndex) =>
+        event.pages.flatMap((page, pageIndex) =>
+          (['conditions', 'commands'] as const).flatMap((part) =>
+            (part === 'conditions' ? page.conditions : flattenCommands(page.commands))
+              .flatMap(referencesOf)
+              .filter(({ table, id }) => !database[table].some((row) => row.id === id))
+              .map(({ table, id }) => ({
+                path: ['maps', mapIndex, 'events', eventIndex, 'pages', pageIndex, part],
+                message: `Event ${event.id} on map ${map.id} refers to missing ${RECORD_NAMES[table]} ${id}`,
+              })),
+          ),
+        ),
       ),
     ),
     ...maps.flatMap((map, mapIndex) =>

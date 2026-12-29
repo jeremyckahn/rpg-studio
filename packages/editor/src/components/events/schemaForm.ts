@@ -1,10 +1,13 @@
 import {
+  type ChoicesCommand,
+  ChoicesHeadSchema,
   ConditionSchema,
   ConditionalBranchHeadSchema,
   type Condition,
   type EventCommand,
   type EventCommandName,
   LeafCommandSchema,
+  MAX_CHOICES,
   type Tilemap,
 } from '@rpgstudio/core'
 import { z } from 'zod'
@@ -111,7 +114,7 @@ const byLiteral = (
   Object.fromEntries(schemas.map((schema) => [literalOf(schema, field), schema]))
 
 const COMMAND_SCHEMAS = byLiteral(
-  [...LeafCommandSchema.options, ConditionalBranchHeadSchema],
+  [...LeafCommandSchema.options, ConditionalBranchHeadSchema, ChoicesHeadSchema],
   'command',
 )
 export const COMMAND_NAMES = Object.keys(COMMAND_SCHEMAS) as readonly EventCommandName[]
@@ -133,18 +136,57 @@ export const commandFields = (command: EventCommand): readonly FormField[] =>
 export const conditionFields = (condition: Condition): readonly FormField[] =>
   CONDITION_FIELDS[condition.type] ?? []
 
-export const blankCondition = (type: Condition['type']): Condition => {
+/** A database record as the pickers list it. */
+export interface NamedRecord {
+  readonly id: number
+  readonly name: string
+}
+
+export interface Names {
+  readonly switches: Readonly<Record<string, string>>
+  readonly variables: Readonly<Record<string, string>>
+  readonly maps: readonly NamedRecord[]
+  readonly items: readonly NamedRecord[]
+  readonly actors: readonly NamedRecord[]
+}
+
+/** The table a field picks its record from. */
+export const recordTable = (field: string): 'items' | 'actors' | undefined =>
+  field === 'itemId' ? 'items' : field === 'actorId' ? 'actors' : undefined
+
+/** Points new item and actor fields at a record that exists: number 1 may have been deleted. */
+const pickRecords = (record: FormRecord, names: Names): FormRecord =>
+  Object.fromEntries(
+    Object.entries(record).map(([field, value]) => {
+      const table = recordTable(field)
+      return [field, table ? (names[table][0]?.id ?? value) : value]
+    }),
+  )
+
+export const blankCondition = (type: Condition['type'], names: Names): Condition => {
   const schema = CONDITION_SCHEMAS[type]
-  return { type, ...(schema ? blankRecord(schema) : {}) } as Condition
+  return { type, ...(schema ? pickRecords(blankRecord(schema), names) : {}) } as Condition
 }
 
 /** A new command with every default filled in. Text and sounds are left for the author to supply. */
-export const blankCommand = (name: EventCommandName, map: Tilemap): EventCommand => {
+export const blankCommand = (name: EventCommandName, map: Tilemap, names: Names): EventCommand => {
   if (name === 'ConditionalBranch') {
-    return { command: name, condition: blankCondition('switch'), then: [], else: [] }
+    return { command: name, condition: blankCondition('switch', names), then: [], else: [] }
+  }
+  if (name === 'Choices') {
+    return {
+      command: name,
+      options: [
+        { text: 'Yes', commands: [] },
+        { text: 'No', commands: [] },
+      ],
+    }
   }
   const schema = COMMAND_SCHEMAS[name]
-  const blank = { command: name, ...(schema ? blankRecord(schema) : {}) } as EventCommand
+  const blank = {
+    command: name,
+    ...(schema ? pickRecords(blankRecord(schema), names) : {}),
+  } as EventCommand
   // The lowest valid values are not useful ones here: map 1 may not exist, and a 1-frame wait is nothing.
   if (blank.command === 'TransferPlayer') return { ...blank, mapId: map.id }
   if (blank.command === 'Wait') return { ...blank, frames: 60 }
@@ -155,14 +197,65 @@ export const blankCommand = (name: EventCommandName, map: Tilemap): EventCommand
 export const audioTier = (command: string): string | undefined =>
   /^Play(BGM|BGS|ME|SE)$/.exec(command)?.[1]?.toLowerCase()
 
-export interface Names {
-  readonly switches: Readonly<Record<string, string>>
-  readonly variables: Readonly<Record<string, string>>
-  readonly maps: readonly { readonly id: number; readonly name: string }[]
+/** A list of commands inside a command, and how to put a changed list back. */
+export interface Branch {
+  /** Where the list is inside the command, e.g. `then` or `options.0`. */
+  readonly key: string
+  readonly label: string
+  readonly commands: readonly EventCommand[]
+  readonly replace: (commands: EventCommand[]) => EventCommand
+}
+
+export const branchesOf = (command: EventCommand): readonly Branch[] => {
+  switch (command.command) {
+    case 'ConditionalBranch':
+      return (['then', 'else'] as const).map((arm) => ({
+        key: arm,
+        label: humanize(arm),
+        commands: command[arm],
+        replace: (commands) => ({ ...command, [arm]: commands }),
+      }))
+    case 'Choices':
+      return command.options.map((option, index) => ({
+        key: `options.${index}`,
+        label: `When ${option.text || `option ${index + 1}`}`,
+        commands: option.commands,
+        replace: (commands) => ({
+          ...command,
+          options: command.options.toSpliced(index, 1, { ...option, commands }),
+        }),
+      }))
+    default:
+      return []
+  }
+}
+
+export const addOption = (command: ChoicesCommand): ChoicesCommand =>
+  command.options.length >= MAX_CHOICES
+    ? command
+    : { ...command, options: [...command.options, { text: '', commands: [] }] }
+
+/** Removes an option; the cancel button keeps meaning the option it meant, or nothing. */
+export const removeOption = (command: ChoicesCommand, index: number): ChoicesCommand => {
+  const { cancelOption, ...rest } = command
+  const cancel =
+    cancelOption === undefined || cancelOption === index + 1
+      ? undefined
+      : cancelOption > index + 1
+        ? cancelOption - 1
+        : cancelOption
+  return {
+    ...rest,
+    ...(cancel === undefined ? {} : { cancelOption: cancel }),
+    options: command.options.toSpliced(index, 1),
+  }
 }
 
 const named = (kind: string, id: number, name: string | undefined): string =>
   name ? `${kind} ${id} (${name})` : `${kind} ${id}`
+
+const recordName = (records: readonly NamedRecord[], kind: string, id: number): string =>
+  records.find((record) => record.id === id)?.name ?? `${kind} ${id}`
 
 export const describeCondition = (condition: Condition, names: Names): string => {
   switch (condition.type) {
@@ -170,6 +263,10 @@ export const describeCondition = (condition: Condition, names: Names): string =>
       return `${named('switch', condition.switchId, names.switches[condition.switchId])} is ${condition.equals ? 'on' : 'off'}`
     case 'variable':
       return `${named('variable', condition.variableId, names.variables[condition.variableId])} ${condition.comparator} ${condition.value}`
+    case 'item':
+      return `the party has ${condition.count} × ${recordName(names.items, 'item', condition.itemId)}`
+    case 'gold':
+      return `the party has ${condition.amount} gold`
   }
 }
 
@@ -190,6 +287,24 @@ export const describeCommand = (command: EventCommand, names: Names): string => 
       return `Wait ${command.frames} frames`
     case 'ConditionalBranch':
       return `If ${describeCondition(command.condition, names)}`
+    case 'Choices':
+      return `Choices: ${command.text ? `${command.text} ` : ''}${command.options.map((option) => option.text || '(empty)').join(' / ')}`
+    case 'ChangeItems':
+      return `${humanize(command.operation)} ${command.count} × ${recordName(names.items, 'item', command.itemId)}`
+    case 'ChangeGold':
+      return `${humanize(command.operation)} ${command.amount} gold`
+    case 'ChangeParty': {
+      const actor = recordName(names.actors, 'actor', command.actorId)
+      return command.operation === 'add' ? `${actor} joins the party` : `${actor} leaves the party`
+    }
+    case 'Heal': {
+      const who =
+        command.actorId === undefined
+          ? 'the party'
+          : recordName(names.actors, 'actor', command.actorId)
+      const what = command.restore === 'all' ? 'HP and MP' : command.restore.toUpperCase()
+      return `Heal ${who}: ${command.amount === undefined ? 'all' : command.amount} ${what}`
+    }
     default: {
       // Sounds, and any command added later: its name and what is filled in.
       const { command: name, ...fields } = command
@@ -238,6 +353,7 @@ export const describeProblem = (issue: {
     pages: 'page',
     commands: 'command',
     conditions: 'condition',
+    options: 'option',
   }
   const place = issue.path.reduce<readonly string[]>((parts, step) => {
     if (typeof step !== 'number')

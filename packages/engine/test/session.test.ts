@@ -184,7 +184,7 @@ describe('player session', () => {
       opened.resume()
       const polled = vi.spyOn(opened.game, 'tick')
       runTicks(1)
-      expect(polled).toHaveBeenCalledWith({ direction: null, confirm: false })
+      expect(polled).toHaveBeenCalledWith({ direction: null, confirm: false, cancel: false })
     })
 
     it('keeps walking on return if the key is still held', async () => {

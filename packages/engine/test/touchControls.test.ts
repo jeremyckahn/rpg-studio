@@ -63,7 +63,7 @@ describe('touch controls', () => {
   })
 
   it('reports nothing until touched', () => {
-    expect(setup().controls.poll()).toEqual({ direction: null, confirm: false })
+    expect(setup().controls.poll()).toEqual({ direction: null, confirm: false, cancel: false })
   })
 
   it('holds a direction while the thumb is on the pad and releases it on lift', () => {
@@ -116,6 +116,15 @@ describe('touch controls', () => {
     expect(controls.poll().confirm).toBe(false)
   })
 
+  it('has a cancel button too', () => {
+    const { controls, touch } = setup()
+    const cancel = controls.element.querySelector<HTMLElement>('[aria-label="Cancel"]')
+    if (!cancel) throw new Error('no cancel button')
+    touch(cancel, 'pointerdown', 10, 10)
+    expect(controls.poll()).toMatchObject({ confirm: false, cancel: true })
+    expect(controls.poll().cancel).toBe(false)
+  })
+
   it('stops responding once disposed', () => {
     const { controls, pad, touch } = setup()
     controls.dispose()
@@ -134,11 +143,13 @@ describe('mergeInputs', () => {
     expect(mergeInputs(source(null, false), source('left', true)).poll()).toEqual({
       direction: 'left',
       confirm: true,
+      cancel: false,
     })
     expect(mergeInputs(source('up', false), source('left', false)).poll().direction).toBe('up')
     expect(mergeInputs(source(null, false), source(null, false)).poll()).toEqual({
       direction: null,
       confirm: false,
+      cancel: false,
     })
   })
 

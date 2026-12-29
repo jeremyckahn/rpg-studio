@@ -16,6 +16,7 @@ import { type World } from 'miniplex'
 
 import { type Entity, createWorld } from '../ecs/entity.ts'
 import { eventSystem, movementSystem, refreshPages } from '../ecs/systems/index.ts'
+import { type BattleResult } from './battle/types.ts'
 import { createPartyMember, showLeader } from './party.ts'
 import {
   type AudioPort,
@@ -45,6 +46,20 @@ export interface GameOptions {
 }
 
 /** Plain-data summary of the simulation, convenient for assertions and logging. */
+export interface BattleSnapshot {
+  readonly enemies: readonly { readonly name: string; readonly hp: number }[]
+  readonly party: readonly { readonly name: string; readonly hp: number; readonly mp: number }[]
+  readonly message: string | null
+  /** The menu that waits for the player. */
+  readonly menu: {
+    readonly member: string
+    readonly title: string
+    readonly options: readonly string[]
+    readonly index: number
+  } | null
+  readonly result: BattleResult | null
+}
+
 export interface GameSnapshot {
   readonly tick: number
   readonly mapId: number
@@ -59,6 +74,7 @@ export interface GameSnapshot {
   readonly message: string | null
   /** The question being asked, with the option the cursor is on (from 0). */
   readonly choices: { readonly options: readonly string[]; readonly index: number } | null
+  readonly battle: BattleSnapshot | null
   readonly eventRunning: boolean
   readonly gold: number
   readonly items: Readonly<Record<number, number>>
@@ -131,6 +147,7 @@ export const createGame = (options: GameOptions): Game => {
     rng: createRng(options.seed ?? 1),
     message: null,
     choices: null,
+    battle: null,
     foreground: null,
     background: new Map(),
     steps: [],
@@ -193,7 +210,28 @@ export const createGame = (options: GameOptions): Game => {
     bus.emit('mapLoaded', { mapId })
   }
 
-  const runtime: Runtime = { project, world, state, bus, audio, transferPlayer: loadMap }
+  /** Back to a new game, except for the clock and the dice: the next try is another game. */
+  const restart = (): void => {
+    const { meta } = project
+    state.switches = {}
+    state.variables = {}
+    state.inventory = {}
+    state.gold = meta.startGold
+    state.party = meta.startParty.map((actorId) => createPartyMember(project, actorId))
+    state.reserve = []
+    state.message = null
+    state.choices = null
+    state.battle = null
+    if (state.currentBgm) audio.stop('bgm')
+    if (state.currentBgs) audio.stop('bgs')
+    state.currentBgm = null
+    state.currentBgs = null
+    showLeader(runtime)
+    loadMap(meta.startMapId, meta.startX, meta.startY, meta.startDirection)
+    bus.emit('gameOver')
+  }
+
+  const runtime: Runtime = { project, world, state, bus, audio, transferPlayer: loadMap, restart }
   loadMap(startMap.id, project.meta.startX, project.meta.startY, project.meta.startDirection)
 
   let systems: readonly GameSystem[] = []
@@ -265,6 +303,7 @@ export const createGame = (options: GameOptions): Game => {
     state.foreground = null
     state.message = null
     state.choices = null
+    state.battle = null
     loadMap(save.mapId, save.player.x, save.player.y, save.player.direction)
     for (const entity of world.with('eventId', 'position', 'movement')) {
       const saved = save.entities.find((candidate) => candidate.eventId === entity.eventId)
@@ -288,6 +327,26 @@ export const createGame = (options: GameOptions): Game => {
     return ok(undefined)
   }
 
+  const battleSnapshot = (): BattleSnapshot | null => {
+    const battle = state.battle?.state
+    if (!battle) return null
+    const top = battle.menus.at(-1)
+    return {
+      enemies: battle.enemies.map(({ name, hp }) => ({ name, hp })),
+      party: battle.party.map(({ name, hp, mp }) => ({ name, hp, mp })),
+      message: battle.message,
+      menu: top
+        ? {
+            member: top.member.name,
+            title: top.title,
+            options: top.options.map((option) => option.label),
+            index: top.menu.index,
+          }
+        : null,
+      result: battle.result,
+    }
+  }
+
   const snapshot = (): GameSnapshot => ({
     tick: state.tick,
     mapId: state.map.id,
@@ -304,6 +363,7 @@ export const createGame = (options: GameOptions): Game => {
       options: state.choices.options,
       index: state.choices.menu.index,
     },
+    battle: battleSnapshot(),
     eventRunning: state.foreground !== null,
     gold: state.gold,
     items: { ...state.inventory },

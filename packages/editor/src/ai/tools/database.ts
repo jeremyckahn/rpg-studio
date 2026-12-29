@@ -72,7 +72,7 @@ export const databaseTools = (host: ToolHost): readonly Tool[] => {
       description: [
         'Adds or changes database records, all in one table. With the id of an existing record, only the fields you send change; null removes an optional field. Without an id, a new record gets the next free one. Order matters across tables: skills before classes that learn them, classes before actors, items before enemies that drop them.',
         ...DATABASE_TABLES.map((table) => `${table}: ${RECORD_FIELDS[table]}`),
-        'The engine shows actors on maps and tracks their levels, HP and MP. Events give, take and check items. There is no battle system, so skills, enemies and the effects of items are only used by plugins.',
+        'The engine shows actors on maps and tracks their levels, HP and MP. Events give, take and check items, and start battles, which use the stats of actors and enemies, the skills that classes have learned, the consumable items the party carries, and what enemies give and drop. Not used yet: element, statBonuses, icon, face and price.',
       ].join('\n'),
       kind: 'edit',
       parameters: z.strictObject({

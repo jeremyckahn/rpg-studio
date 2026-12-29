@@ -64,11 +64,11 @@ The on-screen controls appear automatically on touch devices and sit **below the
 ## What the game does today
 
 - Walks the player around tile-aligned maps at 4 tiles per second, with collision, and animates character sheets that use the walking layout (see [Assets](assets.md#character-sheets)).
-- Runs [events](events.md): messages, questions, switches and variables, items, gold, party changes and healing, branches, waits, map transfers, and music and sound.
+- Runs [events](events.md): messages, questions, switches and variables, items, gold, party changes and healing, [battles](battles.md), branches, waits, map transfers, and music and sound.
 - Draws everything **pixel-perfect**: crisp pixels at a whole-number zoom, centred, with the camera following the player and stopping at map edges. The visible area is 20×15 tiles before scaling.
 - Plays music (BGM), ambience (BGS), jingles (ME) and effects (SE). Browsers only start sound after a key press or tap.
 
-Not built yet: battles, a menu, inventory and shop screens, a save/load screen, and showing pictures. See [Current Limitations](current-limitations.md).
+Not built yet: a menu, equipment, inventory and shop screens, a save/load screen, and showing pictures. See [Current Limitations](current-limitations.md).
 
 ## Troubleshooting a game
 

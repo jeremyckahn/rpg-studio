@@ -15,9 +15,9 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 
 ## Events and game systems
 
-- **No battles.** The database has enemies, skills, items and classes, but there is no battle system yet.
+- [Battles](battles.md) have **no equipment, elements or lasting effects** (such as poison): weapons, armor, `statBonuses` and `element` do nothing yet. You cannot save during a battle.
 - No menus, inventory or equipment screens, shop screens, or a save/load screen in the player. A shop or an inn can be built from a [question](events.md#a-shop) in an event.
-- Events have commands for **messages, switches, variables, map transfers, sound and music, waiting, branches, questions, items, gold, the party and healing**. Not yet: moving or turning events, showing pictures, loops, and labels.
+- Events have commands for **messages, switches, variables, map transfers, sound and music, waiting, branches, questions, items, gold, the party, healing and battles**. Not yet: moving or turning events, showing pictures, loops, and labels.
 - In the event editor, commands move up and down within their own list. To move one into or out of a branch, add it again there or use the [JSON view](events.md#the-json-view).
 - The map marks events with a box; it does not draw their pictures. Use the Play tab to see them.
 - The game view is **20×15 tiles**, the same in portrait and landscape.
@@ -44,7 +44,7 @@ RPG Studio is young. This page lists what is **not built yet** or works differen
 
 - You need your own model: RPG Studio does not include one. It must support tools, and its provider must allow use from web pages.
 - The chat is not saved; it is gone when you reload the page.
-- It has the same limits as the editor and engine: it cannot add battles or menus, except as [plugins](plugins.md) it writes.
+- It has the same limits as the editor and engine: it cannot add equipment or menus, except as [plugins](plugins.md) it writes.
 - Its test plays do not run plugins, and it cannot hear the music it writes.
 - External agents can no longer connect to the editor; the earlier "companion bridge" has been removed.
 

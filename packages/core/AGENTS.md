@@ -25,7 +25,7 @@ src/schemas/
   actor.ts              Stats, StatGrowth, SpriteSheetRef, Class, Actor
   item.ts               Effect, Target, Element, Item, Skill, Enemy
   components.ts         ECS component schemas (Position, Movement, SpriteData, Collision, EventTrigger)
-  event.ts              Condition, EventCommand (leaf + recursive ConditionalBranch and Choices), EventPage, MapEvent
+  event.ts              Condition, EventCommand (leaf + recursive ConditionalBranch, Choices and StartBattle), EventPage, MapEvent
   tilemap.ts            CollisionFlags, tile sizes, layers, Tilemap + validateTilemap
   save.ts               SaveState (version 1)
   project.ts            ProjectMeta, Database, Project + validateProject (all reference checks), PluginId
@@ -47,7 +47,7 @@ test/                   one file per area; fixtures.ts, helpers.ts (recorder)
 
 - `ProjectSchema` validates references; `TransferPlayer` targets are checked through `flattenCommands`.
 - `filesToProject` validates each file separately so errors name the file, then validates the whole.
-- `EventCommandSchema` is annotated `z.ZodType<EventCommand>` with explicit `ConditionalBranchCommand` and `ChoicesCommand` types
+- `EventCommandSchema` is annotated `z.ZodType<EventCommand>` with explicit `ConditionalBranchCommand`, `ChoicesCommand` and `StartBattleCommand` types
   (declaration-emit workaround, [ADR-004](../../docs/decisions.md#adr-004-one-explicit-recursive-type-for-event-commands)).
   Run `pnpm build`, not just `typecheck`, after editing exported schema types.
 - `createPluginManager` is generic in the host's capability map; the context is a frozen null-prototype object whose

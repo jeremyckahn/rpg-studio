@@ -19,7 +19,10 @@ import {
   NO_INPUT,
   TICKS_PER_SECOND,
 } from '../game/types.ts'
+import { type BattleResult } from '../game/battle/types.ts'
 import { type Game, type GameSnapshot, createGame } from '../game/game.ts'
+
+import { type Tactic, fight, pickOption } from './fight.ts'
 
 export interface AudioCall {
   readonly action: 'play' | 'stop'
@@ -75,6 +78,10 @@ export interface HeadlessGame {
   pressConfirm: () => SimulationResult
   /** Moves the cursor of the open question to option `index` (from 0) and picks it. */
   choose: (index: number) => SimulationResult
+  /** Picks the enabled option with this label in the open battle menu, like "Attack" or an enemy. */
+  battleOption: (label: string) => SimulationResult
+  /** Plays the battle that is on to its end. Null when it never ends. */
+  fight: (tactic: Tactic) => BattleResult | null
   /** Ticks until a step in flight finishes, with no input. */
   settle: () => SimulationResult
   /** Walks the shortest route to `target`, as an AI playtester would. */
@@ -117,18 +124,22 @@ export const createHeadlessGame = (
   }
 
   const choose: HeadlessGame['choose'] = (index) => {
-    const options = game.state.choices?.options.length ?? 0
-    if (!Number.isInteger(index) || index < 0 || index >= options) {
+    const prompt = game.state.choices
+    if (!prompt || prompt.options[index] === undefined) {
       throw new RangeError(`There is no option ${index} to choose now`)
     }
-    let ticks = 0
-    // A direction has to be let go before it counts again, as with a real key.
-    while (game.state.choices && game.state.choices.menu.index !== index) {
-      game.tick({ direction: ticks % 2 === 1 ? 'down' : null, confirm: false })
-      ticks += 1
+    const ticksRun = pickOption(game, prompt.menu, index)
+    return { ticksRun, snapshot: game.snapshot() }
+  }
+
+  const battleOption: HeadlessGame['battleOption'] = (label) => {
+    const open = game.state.battle?.state.menus.at(-1)
+    const index = open?.options.findIndex((option) => option.label === label && option.enabled)
+    if (!open || index === undefined || index === -1) {
+      throw new RangeError(`There is no option "${label}" to choose in a battle now`)
     }
-    game.tick({ direction: null, confirm: true })
-    return { ticksRun: ticks + 1, snapshot: game.snapshot() }
+    const ticksRun = pickOption(game, open.menu, index)
+    return { ticksRun, snapshot: game.snapshot() }
   }
 
   const settle: HeadlessGame['settle'] = () => {
@@ -201,6 +212,8 @@ export const createHeadlessGame = (
       return settle()
     },
     choose,
+    battleOption,
+    fight: (tactic) => fight(game, tactic),
     pressConfirm: () => simulateTicks(1, { direction: null, confirm: true }),
     settle,
     walkTo,

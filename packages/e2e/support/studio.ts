@@ -59,6 +59,10 @@ export interface PreviewReport {
     readonly switches: Record<string, boolean>
     readonly variables: Record<string, number>
     readonly message: string | null
+    readonly battle: {
+      readonly enemies: readonly { readonly name: string; readonly hp: number }[]
+      readonly result: string | null
+    } | null
     readonly eventRunning: boolean
     readonly gold: number
     readonly inventory: Readonly<Record<string, number>>

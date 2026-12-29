@@ -159,6 +159,15 @@ describe('compact event commands', () => {
     { command: 'ChangeGold', operation: 'take', amount: 30 },
     { command: 'ChangeParty', operation: 'remove', actorId: 2 },
     { command: 'Heal' },
+    { command: 'StartBattle', enemyIds: [1] },
+    {
+      command: 'StartBattle',
+      enemyIds: [2, 2, 3],
+      canFlee: false,
+      win: [{ command: 'ChangeGold', amount: 5 }],
+      lose: [{ command: 'Wait', frames: 2 }],
+      flee: [{ command: 'Choices', options: [{ text: 'a' }, { text: 'b' }] }],
+    },
     { command: 'Heal', actorId: 1, restore: 'mp', amount: 12 },
     {
       command: 'Choices',
@@ -225,6 +234,24 @@ describe('flattenCommands', () => {
     expect(flattenCommands(command ? [command] : []).map((c) => c.command)).toEqual([
       'Choices',
       'Wait',
+    ])
+  })
+
+  it('descends into every end of a battle', () => {
+    const commands = EventCommandSchema.array().parse([
+      {
+        command: 'StartBattle',
+        enemyIds: [1],
+        win: [{ command: 'Wait', frames: 1 }],
+        lose: [{ command: 'Heal' }],
+        flee: [{ command: 'ShowText', text: 'Phew.' }],
+      },
+    ])
+    expect(flattenCommands(commands).map((c) => c.command)).toEqual([
+      'StartBattle',
+      'Wait',
+      'Heal',
+      'ShowText',
     ])
   })
 

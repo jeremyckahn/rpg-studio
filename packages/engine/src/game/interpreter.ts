@@ -3,8 +3,10 @@ import {
   type Condition,
   type EventCommand,
   type LeafCommand,
+  type StartBattleCommand,
 } from '@rpgstudio/core'
 
+import { createBattle } from './battle/battle.ts'
 import { changeGold, changeItems } from './inventory.ts'
 import { createMenu, stepMenu } from './menu.ts'
 import { addMember, partyMemberStats, removeMember } from './party.ts'
@@ -89,6 +91,15 @@ const ask = (rt: Runtime, interpreter: Interpreter, command: ChoicesCommand): vo
   rt.bus.emit('choices', prompt)
 }
 
+const startBattle = (rt: Runtime, interpreter: Interpreter, command: StartBattleCommand): void => {
+  const battle = createBattle(rt, command)
+  // Every member has at least 1 HP outside battles, so there is always somebody to fight.
+  if (!battle) return
+  rt.state.battle = battle
+  interpreter.waitingFor = 'battle'
+  rt.bus.emit('battleStarted', battle.state)
+}
+
 const cueOf = ({ name, volume, pitch }: AudioCue): AudioCue => ({ name, volume, pitch })
 
 const execute = (rt: Runtime, interpreter: Interpreter, command: EventCommand): void => {
@@ -126,6 +137,9 @@ const execute = (rt: Runtime, interpreter: Interpreter, command: EventCommand): 
     }
     case 'Choices':
       ask(rt, interpreter, command)
+      return
+    case 'StartBattle':
+      startBattle(rt, interpreter, command)
       return
     case 'ChangeItems':
       changeItems(rt, command.itemId, command.operation === 'give' ? command.count : -command.count)
@@ -187,6 +201,22 @@ const stepChoice = (rt: Runtime, interpreter: Interpreter, input: GameInput): St
   return { finished: false, inputUsed: true }
 }
 
+/** Advances the battle, and goes into the branch for how it ended. */
+const stepBattle = (rt: Runtime, interpreter: Interpreter, input: GameInput): StepResult => {
+  const command = currentCommand(interpreter)
+  const result = rt.state.battle?.step(input)
+  if (!result || command?.command !== 'StartBattle') return { finished: false, inputUsed: false }
+  interpreter.waitingFor = null
+  rt.state.battle = null
+  rt.bus.emit('battleEnded', { result })
+  if (result === 'lose' && command.lose.length === 0) {
+    // The rest of the event belongs to a game that is over.
+    interpreter.stack.splice(0)
+    rt.restart()
+  } else interpreter.stack.push({ commands: command[result], index: 0 })
+  return { finished: false, inputUsed: true }
+}
+
 /**
  * Advances an interpreter by one tick. `finished` is true once it has run out of commands. A press
  * that dismissed a message or picked an option is reported as used, so nothing else reacts to it.
@@ -197,6 +227,7 @@ export const stepInterpreter = (
   input: GameInput,
 ): StepResult => {
   if (interpreter.waitingFor === 'choice') return stepChoice(rt, interpreter, input)
+  if (interpreter.waitingFor === 'battle') return stepBattle(rt, interpreter, input)
   if (interpreter.waitingFor === 'message') {
     if (!input.confirm) return { finished: false, inputUsed: false }
     interpreter.waitingFor = null

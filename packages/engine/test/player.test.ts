@@ -7,9 +7,10 @@ import {
 } from '@rpgstudio/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { type GameEventMap, createMenu } from '../src'
+import { type BattleState, type GameEventMap, createMenu } from '../src'
 import {
   createKeyboardInput,
+  createBattleBox,
   createChoiceBox,
   createGamepadInput,
   createMessageBox,
@@ -179,6 +180,64 @@ describe('choice box', () => {
     bus.emit('choiceMoved', prompt(1))
     expect(selected()).toBe('No')
     bus.emit('choicesClosed', { index: 1 })
+    expect(box.element.style.display).toBe('none')
+    box.dispose()
+    expect(parent.children).toHaveLength(0)
+  })
+})
+
+describe('battle screen', () => {
+  const fighter = (name: string, side: 'party' | 'enemy', hp: number) => ({
+    side,
+    name,
+    recordId: 1,
+    level: 1,
+    stats: { maxHp: 20, maxMp: 4, attack: 1, defense: 1, magic: 1, speed: 1, luck: 1 },
+    skills: [],
+    sprite: undefined,
+    hp,
+    mp: 2,
+    defending: false,
+  })
+
+  it('shows both sides, the open menu and what happened, and goes away at the end', () => {
+    const bus = createEventBus<GameEventMap>()
+    const parent = document.createElement('div')
+    const box = createBattleBox(parent, bus, () => Promise.reject(new Error('no pictures here')))
+    expect(box.element.style.display).toBe('none')
+    const hero = fighter('Hero', 'party', 7)
+    const bats = [fighter('Bat A', 'enemy', 0), fighter('Bat <b>', 'enemy', 20)]
+    const battle: BattleState = {
+      party: [hero],
+      enemies: bats,
+      canFlee: true,
+      menus: [
+        {
+          member: hero,
+          title: 'Hero',
+          options: [
+            { label: 'Attack', detail: '', enabled: true, pick: { kind: 'attack' } },
+            { label: 'Skill', detail: '', enabled: false, pick: { kind: 'skills' } },
+          ],
+          menu: createMenu(2),
+        },
+      ],
+      message: null,
+      result: null,
+    }
+    bus.emit('battleStarted', battle)
+    expect(box.element.style.display).toBe('flex')
+    expect(parent.querySelector('[data-member="Hero"]')?.textContent).toBe('HeroHP 7/20MP 2/4')
+    const enemies = [...parent.querySelectorAll<HTMLElement>('[data-enemy]')]
+    expect(enemies.map((enemy) => enemy.style.visibility)).toEqual(['hidden', ''])
+    expect(enemies[1]?.textContent).toBe('Bat <b>')
+    const options = [...parent.querySelectorAll('[role="option"]')]
+    expect(options.map((option) => option.getAttribute('aria-disabled'))).toEqual([null, 'true'])
+
+    bus.emit('battleChanged', { ...battle, menus: [], message: 'Hero defends.' })
+    expect(parent.querySelector('[aria-live]')?.textContent).toBe('Hero defends.')
+    expect(parent.querySelectorAll('[role="option"]')).toHaveLength(0)
+    bus.emit('battleEnded', { result: 'win' })
     expect(box.element.style.display).toBe('none')
     box.dispose()
     expect(parent.children).toHaveLength(0)

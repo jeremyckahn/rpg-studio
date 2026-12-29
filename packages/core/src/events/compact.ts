@@ -23,6 +23,7 @@ export const COMMAND_CODES = {
   PlayME: 249,
   PlaySE: 250,
   TransferPlayer: 201,
+  StartBattle: 301,
   Heal: 314,
 } as const satisfies Record<EventCommand['command'], number>
 
@@ -86,6 +87,15 @@ export const compileCommand = (command: EventCommand): CompactCommand => {
         command.text ?? null,
         command.face ?? null,
       ]
+    case 'StartBattle':
+      return [
+        code,
+        command.enemyIds,
+        command.canFlee ? 1 : 0,
+        compileCommands(command.win),
+        compileCommands(command.lose),
+        compileCommands(command.flee),
+      ]
     case 'ChangeItems':
       return [code, command.operation, command.itemId, command.count]
     case 'ChangeGold':
@@ -148,6 +158,15 @@ const expandCommand = (compact: unknown): unknown => {
         cancelOption: nullToUndefined(p[1]),
         text: nullToUndefined(p[2]),
         face: nullToUndefined(p[3]),
+      }
+    case 'StartBattle':
+      return {
+        command,
+        enemyIds: p[0],
+        canFlee: p[1] === 1,
+        win: expandList(p[2]),
+        lose: expandList(p[3]),
+        flee: expandList(p[4]),
       }
     case 'ChangeItems':
       return { command, operation: p[0], itemId: p[1], count: p[2] }

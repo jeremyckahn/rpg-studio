@@ -11,7 +11,7 @@ Page: {conditions: [], trigger: "action", graphic: null, solid: true, commands: 
 - trigger "action": the player presses confirm facing a solid event, or standing on one that is not solid.
 - trigger "touch": the player steps on it (solid: false) or walks into it (solid: true). Doors: touch, solid false.
 - trigger "autorun": starts by itself and repeats until its page is out of effect; the player cannot move meanwhile. It MUST end by setting a switch or variable that its own conditions check, or the game freezes.
-- trigger "parallel": repeats in the background. Never use ShowText or Choices in it.
+- trigger "parallel": repeats in the background. Never use ShowText, Choices or StartBattle in it.
 - graphic: {sheet: "img/characters/x.png", frameWidth, frameHeight, frame}. On a sheet of at least 3 columns and 4 rows, frame 0 means a walking character that turns to face the player's way; any other number shows exactly that frame. For objects, use frame 1 or more, or a sheet with fewer rows.
 
 Conditions: {type: "switch", switchId, equals: true|false} or {type: "variable", variableId, comparator: "==" "!=" ">" ">=" "<" "<=", value} or {type: "item", itemId, count?: 1} (the party has at least that many) or {type: "gold", amount} (at least that much).
@@ -30,18 +30,42 @@ Commands:
 - {command: "ChangeParty", operation: "add"|"remove", actorId}: whoever comes back has the level they left with. The last member always stays.
 - {command: "Heal", actorId?, restore?: "all"|"hp"|"mp", amount?}: everyone when actorId is left out, fully without amount.
 
-There are no commands for moving events, pictures, shop screens or battles. Do those with switches, variables and text, or, if the game really needs it, a plugin.
+- {command: "StartBattle", enemyIds: [1 to 6 enemy ids, repeats allowed], canFlee?: true, win: [commands], lose: [commands], flee: [commands]}: a turn-based battle on its own screen. Read the battles guide first. An EMPTY lose list means losing is game over and the game starts again.
+
+There are no commands for moving events, pictures or shop screens. Do those with switches, variables and text, or, if the game really needs it, a plugin.
 
 Patterns:
 - Door: touch, solid false, PlaySE then TransferPlayer. Put the arrival cell NEXT TO the door back, never on it, or the player bounces. Doors need a walkable cell.
 - Chest or pickup: page 1 action with graphic, commands ChangeItems, PlayME, ShowText, SetSwitch; page 2 needs that switch and shows the open chest (or has graphic null and solid false for a thing that is gone).
 - Locked door: page 1 action, solid, "It is locked."; page 2 needs the key (condition item), touch, solid false, transfers.
 - Shop or inn: Choices with the prices in the options; each checks {type: "gold"} with a ConditionalBranch, takes the gold and gives the item or heals, else says it is too expensive.
+- Enemy on the map: page 1 action or touch, graphic, StartBattle with win: SetSwitch N; page 2 needs that switch, graphic null, solid false. After flee it is still there.
 - Quest: one variable per quest as its stage (0 not begun, 1 accepted, 2 found it, 3 done), and pages on the giver for each stage with comparator ==.
 - Fetch several: each pickup adds 1 to a variable; the giver branches on >=.
 - Intro: autorun with condition switch N equals false, ending with SetSwitch N true.
 - Ending: an autorun page that needs the last quest's switch, long text, a Wait, then sets a "the end" switch.
 - Blocker: a solid character with a second page (graphic null, solid false, no commands) for when the way opens.
+`
+
+const battles = `
+StartBattle puts the whole party against 1 to 6 enemies. Each round the player gives every member an order, then everyone acts from the highest speed to the lowest. Orders: Attack, Skill (what the class has learned by the member's level), Item (consumables with effects), Defend (half damage that round), Flee.
+
+Numbers (all vary by 10%, never below 1; luck is the chance in percent, up to 30, of a critical hit for 1.5 times as much):
+- Attack: attack × 2 − the target's defense.
+- Skill with damageHp: value + magic − half the target's defense. With recoverHp or recoverMp: value + magic. Costs mpCost.
+- Item: exactly the value of its effects.
+- Flee works half the time at equal speed, better when the party is faster, and better with each try.
+- Level n needs 50 × n experience for the next level. Every member gets all the experience of the enemies. Stats are baseStats + growth × (level − 1).
+
+After a win the party gets experience, gold and drops, keeps its HP and MP, and fallen members have 1 HP. After a loss everyone has 1 HP and the lose list runs, or the game is over if it is empty. HP and MP do not come back by themselves: place inns, healing springs or potions.
+
+Balance: an ordinary enemy falls after 2 to 3 attacks and needs 8 or more to beat a member; a boss lasts 6 to 10 rounds and has a skill. Example for a level 1 hero with maxHp 120, attack 12, defense 8, speed 10: slime {maxHp: 45, maxMp: 0, attack: 9, defense: 4, magic: 0, speed: 6, luck: 0}, experience 20, gold 8.
+Enemies choose at random between attacking and the skills that would help now; without skills they only attack. For enemy skills, "enemy" as target means the party.
+Enemies need a sprite {sheet, frameWidth, frameHeight}: 32x32 or 48x48 looks good, one frame is enough. A sheet in the walking layout shows the character facing the player.
+Not built: status effects, elemental weaknesses, equipment. element, statBonuses, weapons and armor do nothing.
+
+Music: PlayBGM before the battle, and the map's music again in each list after it.
+Test every important battle with playtest: {do: "fight", tactic: "attack", result: "win"}, and "skills" if that is how it should be won. The report shows every line and what HP is left.
 `
 
 const art = `
@@ -84,7 +108,7 @@ Play music by setting a map's bgm (it carries on when the next map has the same 
 `
 
 const plugins = `
-A plugin is JavaScript that runs inside the game: use one only for rules that events cannot express (battles, an inventory screen, day and night, moving characters). The user reads and approves the code, so keep it short and clear.
+A plugin is JavaScript that runs inside the game: use one only for rules that events cannot express (an inventory screen, day and night, moving characters). The user reads and approves the code, so keep it short and clear.
 
 engine.js is an ES module that cannot import anything:
 
@@ -100,11 +124,11 @@ export default {
 What you get depends on the capabilities you declare; using another throws.
 - ecs: ctx.ecs.state and ctx.ecs.addSystem(fn), ctx.ecs.world. state has map (id, name, width, height, events…), switches, variables, gold, inventory ({itemId: count}), party ([{actorId, level, hp, mp, …}]), message, foreground (an event is running), player.position ({x, y, direction}). input is {direction, confirm, cancel}.
   To change something, write into it: state.switches[3] = true; state.variables[1] = 5; state.gold += 10. After changing a switch, variable, item or gold also set state.pagesDirty = true, or events will not notice.
-- events: ctx.events.on("message" | "messageClosed" | "choices" | "choicesClosed" | "itemsChanged" | "goldChanged" | "partyChanged" | "mapLoaded", fn).
+- events: ctx.events.on("message" | "messageClosed" | "choices" | "choicesClosed" | "itemsChanged" | "goldChanged" | "partyChanged" | "battleStarted" | "battleEnded" | "gameOver" | "mapLoaded", fn).
 - audio: ctx.audio.play("se", {name, volume: 90, pitch: 100}); ctx.audio.stop("bgm").
 - log: ctx.log.info(text).
 
-Talk to events through switches and variables: an event sets variable 20 to 1 to mean "start battle 1", the plugin sees it, does its work, sets it back to 0 and writes the outcome to variable 21, which event pages check.
+Talk to events through switches and variables: an event sets variable 20 to 1 to mean "open screen 1", the plugin sees it, does its work, sets it back to 0 and writes the outcome to variable 21, which event pages check.
 
 Screens: a plugin may build HTML over the game with document.createElement, positioned fixed, with a high z-index, and must remove it in onDispose. Only add it when it is needed, not in initialize, because the code also runs in the editor's Play tab and in a try-out without a screen. To hold the player still while a screen is open, let the event that opened it wait in a loop of its own: an autorun page that is in effect while variable 20 is not 0, with a single Wait command.
 Listen for keys with window.addEventListener("keydown", fn, true) and stop those you use.
@@ -117,7 +141,7 @@ const playtesting = `
 Two ways to make sure the game works. Use both before you say something is finished.
 1. check_project finds broken references, unreachable places and endless cutscenes.
 2. playtest plays. Steps run in order and stop at the first that fails:
-{do: "walkTo", x, y}, {do: "interact", eventId} (walks there and uses it), {do: "finishEvent"} (confirms every message until the event ends; stops at a question), {do: "choose", option} (confirms messages until the event asks, then picks the option with that text), {do: "move", direction, tiles}, {do: "confirm"}, {do: "wait", ticks}, {do: "expect", mapId?, x?, y?, switches?, variables?, items?, gold?, party?, message?, eventRunning?}. items is {itemId: count}, party is the list of actor ids.
+{do: "walkTo", x, y}, {do: "interact", eventId} (walks there and uses it), {do: "finishEvent"} (confirms every message until the event ends; stops at a question or a battle), {do: "choose", option} (confirms messages until the event asks, then picks the option with that text), {do: "fight", tactic?: "attack"|"skills"|"defend"|"flee", result?: "win"|"lose"|"flee"} (confirms messages until a battle starts, then plays all of it), {do: "move", direction, tiles}, {do: "confirm"}, {do: "wait", ticks}, {do: "expect", mapId?, x?, y?, switches?, variables?, items?, gold?, levels?, party?, message?, eventRunning?}. items is {itemId: count}, party is the list of actor ids.
 
 Write one playtest per quest: from the start of the game to its end, with an expect after each important step. Begin with {do: "wait", ticks: 5} and {do: "finishEvent"} when there is an intro. A walk stops when an event starts on the way (a door, a trigger); follow it with finishEvent. After a transfer, coordinates belong to the new map.
 With setup you can begin in the middle: {mapId, x, y, switches: {"3": true}, items: {"1": 2}, gold: 100}. Play every answer to a question that matters. Test the unhappy ways too: talking twice, coming without the key.
@@ -125,7 +149,7 @@ When it fails, read the transcript, find the cause and mend the game, not the te
 `
 
 const design = `
-How to go from an idea to a finished game with this engine. It is made for exploration, story, puzzles and quests; there is no battle system.
+How to go from an idea to a finished game with this engine. It is made for exploration, story, puzzles, quests and turn-based battles; a game does not need battles.
 
 1. Pitch: one sentence, a goal, an obstacle and an ending. If the user gave little, choose something specific and charming yourself, and say what you chose. A first game of 3 to 5 maps and 10 to 20 minutes that is finished beats a large one that is not.
 2. Notes: write the design notes with update_project: story, maps and how they connect, quests with their switches and variables, characters and how they speak, palette, tile list. Keep them up to date; they are your memory.
@@ -139,7 +163,7 @@ Maps: 20x15 fits the screen; towns 30x25; rooms 10x8 to 14x10. Close every edge 
 Writing: short lines, one idea per box, each character with a voice. Tell the player where to go next, at least twice.
 `
 
-export const GUIDES = { design, events, art, audio, plugins, playtesting } as const
+export const GUIDES = { design, events, battles, art, audio, plugins, playtesting } as const
 export type GuideTopic = keyof typeof GUIDES
 
 const TOPICS = Object.keys(GUIDES) as [GuideTopic, ...GuideTopic[]]
@@ -149,7 +173,7 @@ export const guideTool = (): Tool =>
   defineTool({
     name: 'read_guide',
     description:
-      'How to do things well in RPG Studio. design: from idea to finished game. events: pages, triggers, conditions, every command, patterns. art: styles and sheet layouts. audio: writing music and sounds. plugins: game code. playtesting: proving it works. Read the one for the work ahead, once.',
+      'How to do things well in RPG Studio. design: from idea to finished game. events: pages, triggers, conditions, every command, patterns. battles: the rules, balancing enemies. art: styles and sheet layouts. audio: writing music and sounds. plugins: game code. playtesting: proving it works. Read the one for the work ahead, once.',
     kind: 'read',
     parameters: z.strictObject({ topic: z.enum(TOPICS) }),
     summarize: ({ topic }) => `Reads the ${topic} guide`,

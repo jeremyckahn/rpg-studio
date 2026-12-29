@@ -27,6 +27,7 @@ const baseState: PreviewState = {
     variables: { 1: 7 },
     message: 'Hello',
     choices: null,
+    battle: null,
     eventRunning: true,
     gold: 25,
     party: [{ actorId: 1, level: 3, hp: 40, mp: 8 }],
@@ -124,6 +125,20 @@ describe('Debug panel', () => {
     expect(text).toContain('Paused')
     expect(text).toContain('tick 999')
     expect(text).toContain('Gold1')
+  })
+
+  it('lists the enemies of a battle with their HP', () => {
+    const { fake } = setup()
+    expect(screen.getByTestId('preview-debug').textContent).not.toContain('Battle')
+    const enemies = [
+      { name: 'Bat A', hp: 0 },
+      { name: 'Bat B', hp: 12 },
+    ]
+    const battle = { enemies, party: [], message: null, menu: null, result: null }
+    act(() => {
+      fake.set({ ...baseState, info: baseState.info && { ...baseState.info, battle } })
+    })
+    expect(screen.getByTestId('preview-debug').textContent).toContain('BattleBat AHP 0Bat BHP 12')
   })
 
   it('says so while the game is still starting or cannot run', () => {

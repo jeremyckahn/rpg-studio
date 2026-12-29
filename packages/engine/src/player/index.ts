@@ -1,3 +1,4 @@
+export * from './battleBox.ts'
 export * from './bundle.ts'
 export * from './choiceBox.ts'
 export * from './gamepad.ts'

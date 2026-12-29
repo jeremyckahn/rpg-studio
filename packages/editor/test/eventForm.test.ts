@@ -7,6 +7,7 @@ import {
   type Names,
   audioTier,
   blankCommand,
+  branchesOf,
   blankCondition,
   collectIds,
   commandFields,
@@ -27,6 +28,7 @@ const names: Names = {
   maps: [map],
   items: [{ id: 3, name: 'Potion' }],
   actors: [{ id: 1, name: 'Hero' }],
+  enemies: [{ id: 1, name: 'Bat' }],
 }
 
 describe('forms from the event schemas', () => {
@@ -187,5 +189,36 @@ describe('switches and variables', () => {
   it('adds, changes and removes names', () => {
     expect(withName({ 1: 'a' }, 2, 'b')).toEqual({ 1: 'a', 2: 'b' })
     expect(withName({ 1: 'a', 2: 'b' }, 1, ' ')).toEqual({ 2: 'b' })
+  })
+})
+
+describe('battles', () => {
+  it('has a list for each end, and says that losing without one is game over', () => {
+    const battle = blankCommand('StartBattle', map, names)
+    expect(battle).toMatchObject({ enemyIds: [1], canFlee: true })
+    expect(describeCommand(battle, names)).toBe('Battle: Bat')
+    expect(branchesOf(battle).map(({ label }) => label)).toEqual([
+      'When won',
+      'When lost (empty: game over)',
+      'When fled',
+    ])
+    const [, lose] = branchesOf(battle)
+    const answered = lose?.replace([{ command: 'Wait', frames: 1 }])
+    expect(answered && branchesOf(answered)[1]?.label).toBe('When lost')
+  })
+
+  it('drops the list for fleeing when nobody can, unless it would hide commands', () => {
+    const battle = EventCommandSchema.parse({
+      command: 'StartBattle',
+      enemyIds: [1],
+      canFlee: false,
+    })
+    const keys = (command: typeof battle) => branchesOf(command).map(({ key }) => key)
+    expect(keys(battle)).toEqual(['win', 'lose'])
+    expect(keys({ ...battle, flee: [{ command: 'Wait', frames: 1 }] } as typeof battle)).toEqual([
+      'win',
+      'lose',
+      'flee',
+    ])
   })
 })

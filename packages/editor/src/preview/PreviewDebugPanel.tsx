@@ -80,6 +80,13 @@ const DebugBody = ({ controller }: { controller: PreviewController }) => {
         {info.choices ? <Row name="Choices" value={info.choices.join(' / ')} /> : null}
         <Row name="Event running" value={info.eventRunning ? 'yes' : 'no'} />
       </Section>
+      {info.battle ? (
+        <Section title="Battle">
+          {info.battle.enemies.map(({ name, hp }) => (
+            <Row key={name} name={name} value={`HP ${hp}`} />
+          ))}
+        </Section>
+      ) : null}
       <Section title="Party">
         <Row name="Gold" value={info.gold} />
         {info.party.map((member) => (

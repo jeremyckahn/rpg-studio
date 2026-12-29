@@ -14,15 +14,16 @@ You can do everything by hand. If you like, you can also connect an AI model and
 
 ## Making a game
 
-| Topic                                             | What it covers                                          |
-| ------------------------------------------------- | ------------------------------------------------------- |
-| [Building Maps](building-maps.md)                 | Tiles, layers, collision, the start position, resizing  |
-| [Assets](assets.md)                               | Tilesets, character sheets, music and sound effects     |
-| [Sprite Editor](sprite-editor.md)                 | Drawing and editing pixel art inside the app            |
-| [Database](database.md)                           | Actors, classes, items, skills and enemies              |
-| [Events](events.md)                               | Making maps interactive: NPCs, doors, chests, cutscenes |
-| [Playing Your Game in the Editor](playtesting.md) | The Play tab: test as you build, pause, live updates    |
-| [Playing and Exporting](playing-and-exporting.md) | Controls, exporting a game, publishing it               |
+| Topic                                             | What it covers                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| [Building Maps](building-maps.md)                 | Tiles, layers, collision, the start position, resizing         |
+| [Assets](assets.md)                               | Tilesets, character sheets, music and sound effects            |
+| [Sprite Editor](sprite-editor.md)                 | Drawing and editing pixel art inside the app                   |
+| [Database](database.md)                           | Actors, classes, items, skills and enemies                     |
+| [Events](events.md)                               | Making maps interactive: NPCs, doors, chests, cutscenes        |
+| [Battles](battles.md)                             | Fighting enemies: setting it up, the rules, levels and balance |
+| [Playing Your Game in the Editor](playtesting.md) | The Play tab: test as you build, pause, live updates           |
+| [Playing and Exporting](playing-and-exporting.md) | Controls, exporting a game, publishing it                      |
 
 ## Reference and help
 

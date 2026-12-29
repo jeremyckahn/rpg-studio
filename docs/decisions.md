@@ -108,14 +108,14 @@ records through `Schema.parse(...)`. `ProjectSchema` additionally checks referen
 
 ## ADR-004: One explicit recursive type for event commands
 
-**Decision.** `ConditionalBranch` (and, since ADR-031, `Choices`) contains lists of commands, so the schema is recursive.
+**Decision.** `ConditionalBranch` (and, since ADR-031, `Choices` and `StartBattle`) contains lists of commands, so the schema is recursive.
 TypeScript's _declaration emit_ elides recursive Zod types to `any` after three levels,
 which silently degraded the built `.d.ts`. The fix: `ConditionalBranchCommand` is an
 explicit type (`z.infer` of the non-recursive head & `{ then; else }`), and
 `EventCommandSchema` is annotated `z.ZodType<EventCommand>` so the compiler checks the
 schema still produces that type. The runtime schema remains a discriminated union.
 
-**Why.** Only the recursive nodes need hand-help (`ChoicesCommand` is done the same way); everything else is still inferred.
+**Why.** Only the recursive nodes need hand-help (`ChoicesCommand` and `StartBattleCommand` are done the same way); everything else is still inferred.
 
 **Consequences.** If you add another recursive structure, do the same, and verify with
 `pnpm build` (declaration emit), not only `pnpm typecheck`, which uses source and hides it.
@@ -580,8 +580,6 @@ unaffected: they run on their own page.
 
 ## ADR-031: Party, choices and battles in the engine, shown in the DOM
 
-**Status.** The event commands and conditions are built. Battles are the second half of the same design and are not built yet.
-
 **Decision.** Everything an RPG needs from its database is part of the deterministic engine and is started by event commands.
 
 1. **Commands:** `Choices` (2 to 6 options, each with its own commands, and optionally one that the cancel button picks), `ChangeItems`,
@@ -593,20 +591,22 @@ unaffected: they run on their own page.
 4. **Menus are simulation.** The cursor lives in `GameState` and moves by ticks of `GameInput` (`game/menu.ts`), so the headless harness, a
    recorded input and a person use the same code. The DOM boxes only draw it, as the message box does. `GameInput.cancel` is optional, so
    older callers of `tick` keep working.
-5. **Battles** (to be built) are turn-based: a `StartBattle` command with 1 to 6 enemies and a "can flee" setting has win, lose and flee branches.
+5. **Battles** (`engine/src/game/battle`) are turn-based: a `StartBattle` command with 1 to 6 enemies and a "can flee" setting has win, lose and flee branches.
    Orders are chosen for the whole party, then everyone acts in order of speed: Attack, Skill, Item, Defend, Flee.
    - An attack does `attack × 2 − defense`; a skill its effect value plus magic, minus half of defense. Never less than 1, ±10 %, luck gives critical hits,
      and every roll comes from `state.rng`.
    - Winning gives experience, gold and drops. Level _n_ needs `50 × n` experience for the next one, and class skills are learned on the way.
      Fallen members come back with 1 HP.
    - Losing runs the lose branch with the party at 1 HP. With an empty lose branch it is game over, and the game starts again.
+   - Everything after the last blow is written to the party at once, before the lines that tell it, so skipping them changes nothing.
    - A battle is part of a running event, so it cannot be saved.
 
 **Why.** The issue asks for battles that can be played headlessly, won, lost and fled in tests, and built by hand or by the assistant. That rules out a
 plugin, which `playtest` does not run, and it rules out state that lives in the page.
 
 **Consequences.** Question and battle commands need the player, so they do not work in a `parallel` page; the project check reports them there. Text in
-these boxes is not pixel art, like the message box.
+these boxes is not pixel art, like the message box. Playtests fight by one simple rule (a `Tactic`), which shows that a battle can be
+won, not how hard it is for a person.
 
 **Rejected.**
 

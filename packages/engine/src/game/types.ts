@@ -2,6 +2,8 @@ import { type Direction, type EventCommand, type Project, type Tilemap } from '@
 import { type Rng } from '@rpgstudio/core'
 import { type World } from 'miniplex'
 
+import { type Battle } from './battle/battle.ts'
+import { type BattleResult, type BattleState } from './battle/types.ts'
 import { type Menu } from './menu.ts'
 import { type Entity } from '../ecs/entity.ts'
 import { type EventBus } from '@rpgstudio/core'
@@ -61,6 +63,13 @@ export interface GameEventMap {
   choiceMoved: ChoicePrompt
   /** `index` is the option that was picked, counted from 0. */
   choicesClosed: { readonly index: number }
+  battleStarted: BattleState
+  /** Something the player sees changed: a menu, the cursor, HP, the line of text. */
+  battleChanged: BattleState
+  battleMessage: { readonly text: string }
+  battleEnded: { readonly result: BattleResult }
+  /** The party lost and the event had no answer to that; the game has started over. */
+  gameOver: void
   mapLoaded: { readonly mapId: number }
   eventStarted: { readonly eventId: number | null }
   eventFinished: { readonly eventId: number | null }
@@ -79,7 +88,7 @@ export interface Interpreter {
   readonly sourceEventId: number | null
   readonly stack: Frame[]
   waitTicks: number
-  waitingFor: 'message' | 'choice' | null
+  waitingFor: 'message' | 'choice' | 'battle' | null
 }
 
 export interface Frame {
@@ -108,6 +117,7 @@ export interface GameState {
   rng: Rng
   message: GameMessage | null
   choices: ChoicePrompt | null
+  battle: Battle | null
   foreground: Interpreter | null
   background: Map<number, Interpreter>
   steps: EntityStep[]
@@ -139,4 +149,6 @@ export interface Runtime {
     y: number,
     direction: Direction | undefined,
   ) => void
+  /** Starts the game over from the beginning. Provided by the game facade. */
+  readonly restart: () => void
 }

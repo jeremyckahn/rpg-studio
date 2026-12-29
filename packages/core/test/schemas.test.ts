@@ -249,6 +249,23 @@ describe('event schemas', () => {
     ).toBe(false)
   })
 
+  it('takes 1 to 6 enemies in a battle, which can be fled from unless it says otherwise', () => {
+    const battle = (count: number) =>
+      EventCommandSchema.safeParse({
+        command: 'StartBattle',
+        enemyIds: Array.from({ length: count }, () => 1),
+      })
+    expect([0, 1, 6, 7].map((count) => battle(count).success)).toEqual([false, true, true, false])
+    expect(battle(1).data).toEqual({
+      command: 'StartBattle',
+      enemyIds: [1],
+      canFlee: true,
+      win: [],
+      lose: [],
+      flee: [],
+    })
+  })
+
   it('bounds items, gold and healing', () => {
     const accepts = (command: object) => EventCommandSchema.safeParse(command).success
     expect(accepts({ command: 'ChangeItems', itemId: 1, count: 99 })).toBe(true)
@@ -364,6 +381,7 @@ describe('ProjectSchema', () => {
     expect(check(inChoice({ command: 'ChangeItems', itemId: 1 }))).toBeUndefined()
     expect(check(inChoice({ command: 'ChangeItems', itemId: 9 }))).toEqual(missing('item 9'))
     expect(check(inChoice({ command: 'ChangeParty', actorId: 9 }))).toEqual(missing('actor 9'))
+    expect(check(inChoice({ command: 'StartBattle', enemyIds: [3] }))).toEqual(missing('enemy 3'))
     expect(check({ commands: [{ command: 'Heal' }] })).toBeUndefined()
     expect(check({ commands: [{ command: 'Heal', actorId: 7 }] })).toEqual(missing('actor 7'))
     expect(check({ conditions: [{ type: 'item', itemId: 8 }] })).toEqual(missing('item 8'))

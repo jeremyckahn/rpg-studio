@@ -69,6 +69,16 @@ export const ChoicesHeadSchema = z.strictObject({
   cancelOption: z.int().min(1).max(MAX_CHOICES).optional(),
 })
 
+export const MAX_BATTLE_ENEMIES = 6
+
+/** A battle without its three (recursive) command lists. */
+export const StartBattleHeadSchema = z.strictObject({
+  command: z.literal('StartBattle'),
+  /** Who the party fights; the same enemy may come more than once. */
+  enemyIds: z.array(IdSchema).min(1).max(MAX_BATTLE_ENEMIES),
+  canFlee: z.boolean().default(true),
+})
+
 const ChoiceTextSchema = z.string().min(1).max(64)
 
 /** Every command that holds no other commands. The event editor builds its menu and forms from these options. */
@@ -146,7 +156,14 @@ export interface ChoiceOption {
   commands: EventCommand[]
 }
 export type ChoicesCommand = z.infer<typeof ChoicesHeadSchema> & { options: ChoiceOption[] }
-export type EventCommand = LeafCommand | ConditionalBranchCommand | ChoicesCommand
+export type StartBattleCommand = z.infer<typeof StartBattleHeadSchema> & {
+  win: EventCommand[]
+  /** An empty list means that losing is the end of the game. */
+  lose: EventCommand[]
+  flee: EventCommand[]
+}
+export type EventCommand =
+  LeafCommand | ConditionalBranchCommand | ChoicesCommand | StartBattleCommand
 
 const ConditionalBranchSchema = ConditionalBranchHeadSchema.extend({
   then: z.array(z.lazy((): z.ZodType<EventCommand> => EventCommandSchema)),
@@ -168,10 +185,17 @@ const ChoicesSchema = ChoicesHeadSchema.extend({
   error: 'There is no such option',
 })
 
+const StartBattleSchema = StartBattleHeadSchema.extend({
+  win: z.array(z.lazy((): z.ZodType<EventCommand> => EventCommandSchema)).default([]),
+  lose: z.array(z.lazy((): z.ZodType<EventCommand> => EventCommandSchema)).default([]),
+  flee: z.array(z.lazy((): z.ZodType<EventCommand> => EventCommandSchema)).default([]),
+})
+
 export const EventCommandSchema: z.ZodType<EventCommand> = z.discriminatedUnion('command', [
   ...LeafCommandSchema.options,
   ConditionalBranchSchema,
   ChoicesSchema,
+  StartBattleSchema,
 ])
 export type EventCommandName = EventCommand['command']
 

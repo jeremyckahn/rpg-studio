@@ -56,15 +56,18 @@ test.describe('web app manifest', () => {
     )
   })
 
-  test('serves the engine player and the sprite editor with the app', async ({
+  test('serves the engine player and the license notices with the app', async ({
     request,
     baseURL,
   }) => {
     const player = await request.get(`${baseURL}/engine/player.js`)
     expect(player.ok()).toBe(true)
     expect((await player.body()).length).toBeGreaterThan(100_000)
-    const spriteEditor = await request.get(`${baseURL}/pixel-pal/index.html`)
-    expect(await spriteEditor.text()).toContain('<title>Pixel Pal')
+    // Pixel Pal is GPL-2.0, and has other people's code and font inside.
+    const notices = await request.get(`${baseURL}/licenses.md`)
+    expect(await notices.text()).toMatch(/## pixel-pal[\s\S]*GNU GENERAL PUBLIC LICENSE/)
+    const inside = await request.get(`${baseURL}/licenses-pixel-pal.md`)
+    expect(await inside.text()).toContain('Pixelify Sans')
   })
 })
 
@@ -132,15 +135,6 @@ test.describe('offline support', () => {
     await page.reload()
     await page.waitForFunction(() => window.RPGStudio !== undefined)
     await page.getByRole('button', { name: 'basic.png' }).dblclick()
-    await expect(
-      page
-        .frameLocator('iframe[title="Pixel Pal sprite editor"]')
-        .getByRole('img', { name: 'Drawing canvas, 128 by 32 pixels' }),
-    ).toBeVisible()
-    // Pixel Pal must not install its own service worker next to ours.
-    const workers = await page.evaluate(
-      async () => (await navigator.serviceWorker.getRegistrations()).length,
-    )
-    expect(workers).toBe(1)
+    await expect(page.getByRole('img', { name: 'Drawing canvas, 128 by 32 pixels' })).toBeVisible()
   })
 })

@@ -38,7 +38,7 @@ The map's **tile size** must match the tiles in the tileset image, and the defau
 
 ### The sprite editor does not load
 
-The embedded Pixel Pal editor shows _"did not respond"_ when its files are missing or it is still starting. Reload the page. If you run the editor from source, run `pnpm install`, then **restart the dev server**.
+_"The sprite editor could not be loaded"_ means that part of the app did not download, for example because a new version was published while the page was open. Save your project, then reload the page. If you run the editor from source, run `pnpm install`, then **restart the dev server**.
 
 ### My saved sprite did not appear on the map
 

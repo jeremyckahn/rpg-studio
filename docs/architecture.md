@@ -164,7 +164,6 @@ RPG Studio. See [ai-assistant.md](ai-assistant.md).
 | Plugin manifest               | `PluginManifestSchema` at `register`                               |
 | AI / console / plugin actions | `ProjectActionSchema` in the tool host / console API / plugin host |
 | Model tool calls              | each tool's Zod schema, in `defineTool`                            |
-| Pixel Pal iframe messages     | `PixelPalMessageSchema`                                            |
 | Agent-supplied asset paths    | `AssetPathSchema` (no traversal)                                   |
 
 **Error handling.** Operations that can be legitimately refused return `Result` with a
@@ -176,9 +175,8 @@ through `createRng(seed)`. Time enters only as ticks.
 
 **Security posture.** Untrusted inputs are AI models, third-party plugins and imported
 archives. Mitigations: strict schemas, capability-sandboxed
-plugin contexts, path allow-lists, archive traversal/size checks, user approval before
-plugin code runs in the editor (AI-written or from a project), and a sandboxed same-origin Pixel Pal iframe that only accepts messages
-from its own window.
+plugin contexts, path allow-lists, archive traversal/size checks, and user approval before
+plugin code runs in the editor (AI-written or from a project).
 
 ## 9. Repository layout in full
 

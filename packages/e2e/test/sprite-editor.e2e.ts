@@ -7,13 +7,16 @@ import { expect, test } from '../support/fixtures.ts'
 import { type Studio } from '../support/studio.ts'
 
 const browser = (page: Page) => page.getByRole('complementary', { name: 'Asset browser' })
-const pixelPal = (page: Page) => page.frameLocator('iframe[title="Pixel Pal sprite editor"]')
-/** Pixel Pal's canvas, once it shows a sprite of this size (it starts with a blank 32x32 one). */
+const pixelPal = (page: Page) => page.locator('.pixel-pal')
+/** Pixel Pal's canvas, once it shows a sprite of this size. */
 const drawing = (page: Page, width: number, height: number) =>
   pixelPal(page).getByRole('img', { name: `Drawing canvas, ${width} by ${height} pixels` })
 const save = (page: Page) => page.getByRole('button', { name: 'Save to project' }).first()
 /** The panel's own result message (the editor's toast shares the alert role). */
 const saved = (page: Page) => page.getByRole('alert').filter({ hasText: /^Saved / })
+
+/** Pixel Pal's own save status (shown on a wide screen). */
+const status = (page: Page) => pixelPal(page).getByRole('status').first()
 
 /** Opens the starter tileset in the sprite editor and waits for Pixel Pal to show it. */
 const openTileset = async (page: Page): Promise<void> => {
@@ -51,13 +54,32 @@ test.describe('sprite editor', () => {
       page.getByText('Double-click a .png or .piskel in the asset browser to edit it'),
     ).toBeVisible()
     await expect(save(page)).toBeDisabled()
-    await expect(page.getByRole('alert').filter({ hasText: 'did not respond' })).toBeHidden()
+    await expect(pixelPal(page)).toHaveCount(0)
   })
 
-  test('opens an asset in the embedded Pixel Pal editor', async ({ page }) => {
+  test('is downloaded when it is first needed, not with the app', async ({ page }) => {
+    /** How many of the scripts loaded so far contain Pixel Pal. */
+    const scripts = () =>
+      page.evaluate(async () => {
+        const urls = performance
+          .getEntriesByType('resource')
+          .map(({ name }) => name)
+          .filter((name) => name.endsWith('.js'))
+        const texts = await Promise.all(
+          [...new Set(urls)].map(async (url) => (await fetch(url)).text()),
+        )
+        return texts.filter((text) => text.includes('pixel-pal:settings')).length
+      })
+    expect(await scripts()).toBe(0)
+    await openTileset(page)
+    expect(await scripts()).toBe(1)
+  })
+
+  test('opens an asset in Pixel Pal', async ({ page }) => {
     await openTileset(page)
     await expect(page.getByText('img/tilesets/basic.png', { exact: true })).toBeVisible()
-    // Pixel Pal is running inside the iframe, with the tileset as its single 128x32 frame.
+    // Pixel Pal is part of the page, with the tileset as its single 128x32 frame.
+    await expect(page.locator('iframe')).toHaveCount(0)
     await expect(pixelPal(page).getByRole('textbox', { name: 'Sprite name' })).toHaveValue('basic')
     await expect(pixelPal(page).getByRole('button', { name: /^Frame \d/ })).toHaveCount(1)
     // The project keeps the files, so Pixel Pal's own gallery is not offered.
@@ -109,10 +131,10 @@ test.describe('sprite editor', () => {
         y: (box?.height ?? 0) / 2 - 8 * zoom + 1,
       },
     })
-    await expect(pixelPal(page).getByRole('status').first()).toHaveText('Unsaved changes')
+    await expect(status(page)).toHaveText('Unsaved changes')
     await save(page).click()
     await expect.poll(pngSize).not.toBe(baselineSize)
-    await expect(pixelPal(page).getByRole('status').first()).toHaveText('Saved')
+    await expect(status(page)).toHaveText('Saved')
 
     // The map picks up the new pixels without a reload: texture caches are invalidated on save.
     await page.getByRole('tab', { name: 'Map' }).click()
@@ -224,20 +246,142 @@ test.describe('sprite editor', () => {
     await expect(
       alert.filter({ hasText: 'Sprites can be at most 1024 × 1024 pixels.' }),
     ).toBeVisible()
-    const before = await studio.assets()
-
-    // Pixel Pal still shows the previous sprite; it must not be written over the large image.
-    await save(page).click()
-    await expect(alert.filter({ hasText: 'No file is open.' })).toBeVisible()
-    expect(await studio.assets()).toEqual(before)
+    // The sprite that was open is gone too, so it cannot be written over the large image.
+    await expect(pixelPal(page)).toHaveCount(0)
+    await expect(save(page)).toBeDisabled()
+    expect((await studio.assets()).map((asset) => asset.path).toSorted()).toEqual([
+      'img/tilesets/basic.png',
+      'img/tilesets/wide.png',
+    ])
   })
 
-  test('keeps the editor when you switch workspaces and come back', async ({ page }) => {
+  test('keeps a drawing and its undo history when you switch workspaces and come back', async ({
+    page,
+  }) => {
     await openTileset(page)
+    await drawing(page, 128, 32).click()
+    await expect(status(page)).toHaveText('Unsaved changes')
     await page.getByRole('tab', { name: 'Database' }).click()
+    await expect(pixelPal(page)).toHaveCount(0)
     await page.getByRole('tab', { name: 'Sprite Editor' }).click()
-    await expect(page.getByText('img/tilesets/basic.png', { exact: true })).toBeVisible()
     await expect(drawing(page, 128, 32)).toBeVisible()
+    await expect(status(page)).toHaveText('Unsaved changes')
+    await pixelPal(page).getByRole('button', { name: 'Undo' }).click()
+    await expect(status(page)).toHaveText('Saved')
+  })
+
+  test('keys go to the sprite or to the map, whichever was used last', async ({ studio, page }) => {
+    await studio.pickTile(3)
+    await studio.clickCell({ x: 5, y: 5 })
+    await openTileset(page)
+    await drawing(page, 128, 32).click()
+    const undo = pixelPal(page).getByRole('button', { name: 'Undo' })
+    // The button is disabled by its own click and drops the focus; the keys must stay here.
+    await undo.click()
+    await expect(undo).toBeDisabled()
+    await page.keyboard.press('Control+z')
+    expect(await studio.tileAt(5, 5)).toBe(3)
+    // Tool shortcuts work too, but not for what is typed into a field.
+    await page.keyboard.press('e')
+    await expect(pixelPal(page).getByRole('button', { name: 'Eraser' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await pixelPal(page).getByRole('textbox', { name: 'Sprite name' }).fill('')
+    await page.keyboard.type('pen')
+    await expect(pixelPal(page).getByRole('button', { name: 'Eraser' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await page.getByRole('tab', { name: 'Map' }).click()
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => studio.tileAt(5, 5)).not.toBe(3)
+  })
+
+  test('its menu and dialogs work inside the app', async ({ page }) => {
+    await openTileset(page)
+    const menuButton = pixelPal(page).getByRole('button', { name: 'Menu', exact: true })
+    await menuButton.click()
+    const item = pixelPal(page).getByRole('button', { name: 'Resize canvas…' })
+    await expect(item).toBeVisible()
+    // It opens under its button, not in a corner of the window.
+    const [from, to] = [await menuButton.boundingBox(), await item.boundingBox()]
+    expect(to?.x).toBeGreaterThanOrEqual(from?.x ?? Infinity)
+    expect(to?.y).toBeGreaterThan(from?.y ?? Infinity)
+    await page.keyboard.press('Escape')
+    await expect(item).toBeHidden()
+
+    await menuButton.click()
+    await item.click()
+    const dialog = page.getByRole('dialog', { name: 'Resize canvas' })
+    await dialog.getByRole('checkbox', { name: 'Keep proportions' }).setChecked(false)
+    await dialog.getByRole('spinbutton', { name: 'Height' }).fill('64')
+    await dialog.getByRole('button', { name: 'Resize' }).click()
+    await expect(drawing(page, 128, 64)).toBeVisible()
+  })
+
+  test('its styles and the app’s stay apart', async ({ page }) => {
+    const look = () =>
+      page.evaluate(() =>
+        ['button', 'input', 'h2', 'body', '[role=tab]'].map((selector) => {
+          const element = [...document.querySelectorAll(selector)].find(
+            (candidate) => !candidate.closest('.pixel-pal'),
+          )
+          if (!element) return null
+          const { font, color, backgroundColor, padding, boxSizing } = getComputedStyle(element)
+          return [selector, font, color, backgroundColor, padding, boxSizing]
+        }),
+      )
+    await page.getByRole('tab', { name: 'Sprite Editor' }).click()
+    await expect(save(page)).toBeDisabled()
+    const before = await look()
+    await openTileset(page)
+    // The Save button is enabled now, but it is not the first button on the page.
+    await expect.poll(look).toEqual(before)
+    // It takes the app's accent colour.
+    await expect(pixelPal(page).getByRole('button', { name: 'Pen', exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(100, 181, 246)',
+    )
+  })
+
+  test('asks before another sprite replaces an unsaved drawing', async ({ studio, page }) => {
+    await openTileset(page)
+    await drawing(page, 128, 32).click()
+    await uploadAndOpen(page, 'Character sheet', 'hero.png', solidPng(48, 64))
+    const question = page.getByRole('alert').filter({ hasText: 'is not saved to the project yet' })
+    await expect(question).toContainText('img/tilesets/basic.png')
+    await expect(drawing(page, 128, 32)).toBeVisible()
+    await question.getByRole('button', { name: 'Save it' }).click()
+    await expect(drawing(page, 48, 64)).toBeVisible()
+    await expect(question).toBeHidden()
+    const paths = (await studio.assets()).map((asset) => asset.path)
+    expect(paths).toContain('img/tilesets/basic.piskel')
+    expect(paths).not.toContain('img/characters/hero.piskel')
+  })
+
+  test('a new project asks about an unsaved drawing, and starts without it', async ({
+    studio,
+    page,
+  }) => {
+    await openTileset(page)
+    await drawing(page, 128, 32).click()
+    await expect(status(page)).toHaveText('Unsaved changes')
+    await studio.chooseMenuItem('File', /New project/)
+    const dialog = page.getByRole('dialog', { name: 'Discard unsaved changes?' })
+    await expect(dialog).toContainText('Your drawing in img/tilesets/basic.png')
+    // Saving the project would not include the drawing, so it is not offered as a way out.
+    await expect(dialog.getByRole('button', { name: /Save, then/ })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(status(page)).toHaveText('Unsaved changes')
+
+    await studio.chooseMenuItem('File', /New project/)
+    await dialog.getByRole('button', { name: 'Discard changes' }).click()
+    await expect(pixelPal(page)).toHaveCount(0)
+    // The new project has a tileset of the same name: it opens that one, not the old drawing.
+    await openTileset(page)
+    await expect(status(page)).toHaveText('Saved')
   })
 })
 

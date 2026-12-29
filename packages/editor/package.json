@@ -39,7 +39,7 @@
     "@rpgstudio/harness": "workspace:*",
     "fflate": "^0.8.3",
     "immer": "^11.1.21",
-    "pixel-pal": "0.0.3",
+    "pixel-pal": "0.1.0",
     "pixi.js": "^8.22.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

@@ -15,7 +15,7 @@ import {
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { type PanelDefinition } from '../plugins/panelRegistry.ts'
-import { redo, selectEditedEventMap, selectIsDirty, undo } from '../store/index.ts'
+import { redo, selectEditedEventMap, selectHasUnsavedWork, undo } from '../store/index.ts'
 import { editorUiSlice } from '../store/slices/editorUi.ts'
 import { AssistantDialog, AssistantPanel } from './assistant/AssistantPanel.tsx'
 import { AssetBrowser } from './AssetBrowser.tsx'
@@ -74,7 +74,7 @@ const useShortcuts = (): void => {
  * browser's own; pages cannot customise it.
  */
 const useUnsavedChangesWarning = (): void => {
-  const dirty = useAppSelector(selectIsDirty)
+  const dirty = useAppSelector(selectHasUnsavedWork)
   useEffect(() => {
     if (!dirty) return undefined
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
@@ -159,7 +159,7 @@ const UpdateNotice = () => {
   const dispatch = useAppDispatch()
   const { updater } = useServices()
   const available = useAppSelector((state) => state.editorUi.updateAvailable)
-  const dirty = useAppSelector(selectIsDirty)
+  const dirty = useAppSelector(selectHasUnsavedWork)
   return (
     <Snackbar
       open={available}

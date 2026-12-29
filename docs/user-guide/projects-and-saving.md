@@ -50,7 +50,7 @@ The editor protects unsaved work in two ways:
    - **Discard changes**: carry on and lose them.
    - **Save, then continue** (browsers that can save to folders): saves first, and carries on only if the save went through. If you cancel the folder picker, nothing is replaced.
 
-   In other browsers the box reminds you to download a zip first. When nothing is unsaved, these commands act at once.
+   In other browsers the box reminds you to download a zip first. If the changes include a drawing in the [Sprite Editor](sprite-editor.md#saving) that is not in the project yet, the box names it: cancel and choose **Save to project** to keep it. When nothing is unsaved, these commands act at once.
 
 A project that has been replaced cannot be recovered, and nothing is autosaved, so the prompts only help if you answer them carefully.
 

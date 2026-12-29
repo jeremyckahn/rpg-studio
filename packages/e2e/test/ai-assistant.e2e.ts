@@ -305,7 +305,7 @@ test('the sprite editor offers to load a picture the assistant redrew', async ({
   await connectAssistant(page)
   await ask(page, 'Open the tiles')
   await expect(chat(page)).toContainText('It is open.')
-  await expect(page.locator('iframe')).toBeVisible()
+  await expect(page.locator('.pixel-pal')).toBeVisible()
   const notice = page.getByText('changed outside the sprite editor')
   await expect(page.getByRole('button', { name: /Save/ }).first()).toBeEnabled()
   await expect(notice).toHaveCount(0)

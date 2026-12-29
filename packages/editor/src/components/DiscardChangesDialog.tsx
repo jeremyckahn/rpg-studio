@@ -13,6 +13,8 @@ export interface DiscardChangesDialogProps {
   readonly action: string
   /** Offer to save to the project's folder first. Only possible where folders are supported. */
   readonly canSave: boolean
+  /** A sprite whose drawing is not in the project's files, so saving the project would not keep it. */
+  readonly unsavedSprite: string | null
   readonly onCancel: () => void
   readonly onDiscard: () => void
   readonly onSaveFirst: () => void
@@ -26,6 +28,7 @@ export const DiscardChangesDialog = ({
   open,
   action,
   canSave,
+  unsavedSprite,
   onCancel,
   onDiscard,
   onSaveFirst,
@@ -35,9 +38,11 @@ export const DiscardChangesDialog = ({
     <DialogContent>
       <DialogContentText>
         {action} replaces the open project, and your unsaved changes will be lost.{' '}
-        {canSave
-          ? 'You can save them to the project folder first.'
-          : 'Download a copy first with File ▸ Download project (.zip) if you want to keep them.'}
+        {unsavedSprite !== null
+          ? `Your drawing in ${unsavedSprite}.png is one of them. To keep it, cancel and choose Save to project in the Sprite Editor.`
+          : canSave
+            ? 'You can save them to the project folder first.'
+            : 'Download a copy first with File ▸ Download project (.zip) if you want to keep them.'}
       </DialogContentText>
     </DialogContent>
     <DialogActions>
@@ -47,7 +52,7 @@ export const DiscardChangesDialog = ({
       <Button color="error" onClick={onDiscard}>
         Discard changes
       </Button>
-      {canSave ? (
+      {canSave && unsavedSprite === null ? (
         <Button variant="contained" onClick={onSaveFirst}>
           Save, then continue
         </Button>

@@ -15,13 +15,13 @@ src/project/            AssetStore, file systems, persistence, session, textures
 src/plugins/            plugin host (capabilities), panel registry, core plugins
 src/components/         layout (desktop docks and compact sheet), menu bar, asset browser, map panels, database editor
 src/canvas/             map scene (Pixi), geometry, paint tools, touch gestures
-src/pixelPal/           Pixel Pal bridge, protocol, texture invalidation, panel
+src/pixelPal/           Pixel Pal: its connection to the project's files, panel, texture invalidation
 src/export/             packager, zip helpers, project archive, engine file loader
 src/preview/            the Play tab: controller, pure helpers, editor wiring, panel
 src/ai/                 the assistant: tools, prompt, guides, conversation, settings, checkpoints, project check
 src/scripting/          queries, applyActions, window.RPGStudio
 src/pwa/register.ts     service worker registration and the update flow (production only)
-scripts/                icon generator, engine-player and Pixel Pal Vite plugins
+scripts/                icon generator, engine-player and license-notice Vite plugins
 public/                 icons
 ```
 
@@ -29,13 +29,13 @@ public/                 icons
 
 State shape (`RootState`):
 
-| Key                  | Contents                                                                                                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project`            | `{ data: Project, revision: number }`. `revision` counts accepted changes.                                                                                          |
-| `history`            | `{ past, future, lastGroup }` of `ProjectState` snapshots (cap 200)                                                                                                 |
-| `editorUi`           | selection (map, layer, tile, tool), zoom index, overlays, active workspace panel, `openAssetPath`, `savedRevision`, `folderName`, `status` message, `assistantOpen` |
-| `assets`             | `{ paths: string[], versions: Record<path, number> }` mirror of the AssetStore                                                                                      |
-| `plugin_<id>_<name>` | slices injected at runtime by plugins                                                                                                                               |
+| Key                  | Contents                                                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`            | `{ data: Project, revision: number }`. `revision` counts accepted changes.                                                                                                                            |
+| `history`            | `{ past, future, lastGroup }` of `ProjectState` snapshots (cap 200)                                                                                                                                   |
+| `editorUi`           | selection (map, layer, tile, tool), zoom index, overlays, active workspace panel, `openAssetPath`, `unsavedSprite`, `projectNumber`, `savedRevision`, `folderName`, `status` message, `assistantOpen` |
+| `assets`             | `{ paths: string[], versions: Record<path, number> }` mirror of the AssetStore                                                                                                                        |
+| `plugin_<id>_<name>` | slices injected at runtime by plugins                                                                                                                                                                 |
 
 Create one with `createEditorStore({ project? })` → `{ store, injectReducer }`. It is built with
 `combineSlices(...).withLazyLoadedSlices()`; `injectReducer(path, reducer)` adds state at
@@ -102,10 +102,12 @@ revision makes `selectIsDirty` false.
 
 **Unsaved work.** `selectIsDirty` is true when the project revision differs from `editorUi.savedRevision` **or**
 `assets.unsaved` is set (any asset added, replaced or removed since the last save; `assetsSaved` clears it, as does
-`assetsReset` when a project is opened). `MasterLayout` registers a `beforeunload` handler while dirty so the browser
+`assetsReset` when a project is opened). `selectHasUnsavedWork` adds a sprite that is not saved into the project yet
+([§6](#6-pixel-pal)). `MasterLayout` registers a `beforeunload` handler while there is unsaved work, so the browser
 asks before the tab is closed or reloaded. `MenuBar` routes **New project**, **Open folder…** and **Import project**
-through `confirmReplace`: clean means act at once; dirty opens `DiscardChangesDialog` (Cancel, Discard changes, and
-**Save, then continue** where `supportsDirectoryPicker()`, which continues only if `session.save()` resolves true).
+through `confirmReplace`: nothing unsaved means act at once; otherwise it opens `DiscardChangesDialog` (Cancel, Discard changes, and
+**Save, then continue** where `supportsDirectoryPicker()`, which continues only if `session.save()` resolves true;
+not offered while a sprite is unsaved, because saving the project would not keep it).
 The confirmation comes before any picker opens. Downloading a zip is a backup and does not clear dirty. Any new command
 that replaces the project must use `confirmReplace`.
 
@@ -176,7 +178,7 @@ The first-party panels (`plugins/corePlugins.ts`):
 | `rpgstudio.map-editor`   | workspace `Map` (toolbar + `MapCanvas`), left `Tools` (maps, layers, tileset palette), right `Properties` (map, events, game start, switches and variables, events JSON) |
 | `rpgstudio.preview`      | workspace `Play` (`order: 15`, capabilities `ui` and `files:read`): the game, running in the editor (see "Play tab" below)                                               |
 | `rpgstudio.database`     | workspace `Database` (`DatabaseEditor`)                                                                                                                                  |
-| `rpgstudio.pixel-editor` | workspace `Sprite Editor` (`createPixelPalPanel({ read: ctx.readFiles, write: ctx.writeFiles })`)                                                                        |
+| `rpgstudio.pixel-editor` | workspace `Sprite Editor` (`createPixelPalPanel(createSpriteEditor({ files }))`, `files` from `ctx.readFiles` and `ctx.writeFiles`)                                      |
 
 Patterns to follow:
 
@@ -299,28 +301,31 @@ See [plugins.md](plugins.md) for the full contract and an example.
 
 ## 6. Pixel Pal
 
-Layout: the `pixel-pal` npm package (a prebuilt page), `scripts/pixelPalPlugin.ts` (serves it in dev
-and emits it in builds, under `pixel-pal/`), `src/pixelPal/{protocol,bridge,PixelPalPanel,textureInvalidation}`.
+The `pixel-pal` npm package exports a React component, `PixelPal`, and `pixelPal`, which controls it. `src/pixelPal/spriteEditor.ts`
+connects them to the project's files (no React), `PixelPalPanel.tsx` is the workspace panel, and `textureInvalidation.ts` refreshes the map.
+The package and its styles are loaded with a dynamic `import()` when a sprite is first opened.
 
-Flow: the asset browser dispatches `assetOpened(path)` (png/piskel) → the panel's bridge `open`s it:
-it sends the existing `<base>.piskel` if present (layers/frames intact) or builds one from the PNG
-(`decodeImageInBrowser`, then `serializePiskel`). Saving (toolbar button, or Ctrl+S inside Pixel Pal)
-returns `{ piskel, png, width, height, frames }`; the bridge
-writes `<base>.png` and `<base>.piskel` through `ctx.writeFiles`, the AssetStore emits
-`changed`, `connectTextureInvalidation` resets the texture cache, and the map canvas redraws.
+Flow: the asset browser dispatches `assetOpened(path)` (png/piskel) → the panel calls `editor.open`, which passes Pixel Pal the
+existing `<base>.piskel` if present (layers/frames intact) or else the PNG's bytes. Saving (toolbar button, or Ctrl+S inside
+Pixel Pal) always arrives at the component's `onSave` with `{ piskel, png, width, height, frames }`; `editor.store` writes `<base>.png` and
+`<base>.piskel` through `ctx.writeFiles`, the AssetStore emits `changed`, `connectTextureInvalidation` resets the texture cache, and
+the map canvas redraws. After a failed open nothing is held, so one sprite cannot be written over another.
 
-A save goes to the last file that finished opening. Pixel Pal refuses to save after a failed `open`,
-so one sprite cannot be written over another.
+**The drawing outlives the panel.** Pixel Pal keeps the drawing and its undo history outside the component, and `spriteEditor`
+keeps which sprite it is (`held`), so switching tabs loses nothing. A held sprite is identified by its path and `editorUi.projectNumber`,
+because another project may have a file with the same path; what an earlier project left is neither shown nor saved.
 
-Security: the bridge ignores any message whose `origin` is not the editor's own or whose `source`
-is not the iframe's window; every message is parsed with `PixelPalMessageSchema` first (the PNG
-must start with a PNG signature). If the iframe does not say `pixel-pal:ready` within 8 s the
-panel says so.
+**Unsaved drawings.** The panel mirrors "this sprite has changes that are not in the project" to `editorUi.unsavedSprite`. It does not
+make the project dirty (saving the project would not include it), but `selectHasUnsavedWork` counts it, which the leave-page prompt, the
+update notice and **Discard unsaved changes?** use. Choosing another sprite asks first. A sprite changed by something else (compared by
+the identity of its bytes in the AssetStore) is only reloaded if the user agrees.
 
-The page is opened as `index.html?embed`, which turns on Pixel Pal's embedded mode: no gallery,
-autosave or service worker of its own. The protocol is documented under "Embedding" in its README. To update it:
-`pnpm --filter @rpgstudio/editor add -E pixel-pal@<version>`, restart the dev server, and run the
-`sprite-editor` and `pwa` end-to-end tests. pnpm holds back packages published in the last day; adding a newer one records
+**Sharing the page.** Pixel Pal's styles are scoped to `.pixel-pal`, and the panel sets its `--pixel-pal-*` properties from the MUI theme. It
+takes key presses from a press or focus inside it until one outside, and stops the ones it uses, so `MasterLayout`'s
+shortcuts do not see them. It lays itself out by the panel's size, not the window's. There can be only one on a page.
+
+The package is documented in its README. To update it: `pnpm --filter @rpgstudio/editor add -E pixel-pal@<version>`, restart the dev
+server, and run the `sprite-editor` and `pwa` end-to-end tests. pnpm holds back packages published in the last day; adding a newer one records
 it under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
 
 ## 7. Export
@@ -351,8 +356,7 @@ place of the right dock so the map keeps its room. In the compact layout it is a
 
 `vite.app.config.ts`: `base: './'`; `enginePlayer()` serves `/engine/player.js` in dev from
 `../engine/dist-player` and emits it into the build (it errors if the engine is not built);
-`VitePWA` (generateSW, `registerType: 'prompt'`) precaches ~4.3 MB, `navigateFallback: index.html`
-with `/pixel-pal/` denied. **Updates are never applied silently**: reloading would discard unsaved work. When
+`VitePWA` (generateSW, `registerType: 'prompt'`) precaches ~4.3 MB, `navigateFallback: index.html`. **Updates are never applied silently**: reloading would discard unsaved work. When
 the new service worker has downloaded, `createAppUpdater` (`pwa/register.ts`) calls `onUpdateReady`, which sets
 `editorUi.updateAvailable`; `UpdateNotice` in `MasterLayout` shows "A new version is ready" with **Reload**
 (`services.updater.apply()` → `updateSW(true)`) and **Later**, and warns about unsaved changes (the button

@@ -23,7 +23,14 @@ import { useLayoutMode } from './useLayoutMode.ts'
 
 import { USER_GUIDE_URL } from '../links.ts'
 import { supportsDirectoryPicker } from '../project/fileSystem.ts'
-import { redo, selectCanRedo, selectCanUndo, selectIsDirty, undo } from '../store/index.ts'
+import {
+  redo,
+  selectCanRedo,
+  selectCanUndo,
+  selectHasUnsavedWork,
+  selectIsDirty,
+  undo,
+} from '../store/index.ts'
 import { editorUiSlice } from '../store/slices/editorUi.ts'
 import { useAppDispatch, useAppSelector, useServices } from './services.tsx'
 
@@ -48,6 +55,7 @@ export const MenuBar = () => {
 
   const name = useAppSelector((state) => state.project.data.meta.name)
   const dirty = useAppSelector(selectIsDirty)
+  const unsavedWork = useAppSelector(selectHasUnsavedWork)
   const canUndo = useAppSelector(selectCanUndo)
   const canRedo = useAppSelector(selectCanRedo)
   const folderName = useAppSelector((state) => state.editorUi.folderName)
@@ -68,7 +76,7 @@ export const MenuBar = () => {
     (label: string, replace: () => unknown): (() => void) =>
     () => {
       close()
-      if (dirty) setReplacing({ label, run: () => void replace() })
+      if (unsavedWork) setReplacing({ label, run: () => void replace() })
       else void replace()
     }
   const trigger = (menu: MenuName) => (event: React.MouseEvent<HTMLElement>) => {
@@ -244,6 +252,7 @@ export const MenuBar = () => {
         open={replacing !== null}
         action={replacing?.label ?? ''}
         canSave={folders}
+        unsavedSprite={ui.unsavedSprite}
         onCancel={() => {
           setReplacing(null)
         }}

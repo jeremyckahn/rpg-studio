@@ -62,6 +62,10 @@ export interface EditorUiState {
   readonly databaseTable: DatabaseTableName
   /** Asset the sprite editor should show (a `.png` or `.piskel` path). */
   readonly openAssetPath: string | null
+  /** The sprite (its path without extension) whose drawing is not in the project's files yet. */
+  readonly unsavedSprite: string | null
+  /** Counts the projects opened since the app started, to tell their files apart: paths repeat. */
+  readonly projectNumber: number
   /** Where "Play from here" begins; null means the project's own start. Never saved. */
   readonly previewStart: PreviewStart | null
   /** Whether an edit made while playing keeps the player's place (on) or starts the game again (off). */
@@ -94,6 +98,8 @@ const initialState: EditorUiState = {
   dimInactiveLayers: true,
   databaseTable: 'actors',
   openAssetPath: null,
+  unsavedSprite: null,
+  projectNumber: 0,
   previewStart: null,
   previewKeepPlace: true,
   savedRevision: 0,
@@ -178,6 +184,10 @@ export const editorUiSlice = createSlice({
       openAssetPath: action.payload,
       workspacePanel: 'rpgstudio.pixel-editor',
     }),
+    unsavedSpriteSet: (state, action: PayloadAction<string | null>): EditorUiState => ({
+      ...state,
+      unsavedSprite: action.payload,
+    }),
     previewStartSet: (state, action: PayloadAction<PreviewStart | null>): EditorUiState => ({
       ...state,
       previewStart: action.payload,
@@ -206,6 +216,8 @@ export const editorUiSlice = createSlice({
       selectedEvent: null,
       eventEditor: null,
       openAssetPath: null,
+      unsavedSprite: null,
+      projectNumber: state.projectNumber + 1,
       previewStart: null,
       savedRevision: 0,
       folderName: action.payload.folderName,

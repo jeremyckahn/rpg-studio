@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 import { sourceResolve } from '../../tooling/vite.ts'
 import { enginePlayer } from './scripts/enginePlayerPlugin.ts'
-import { pixelPal } from './scripts/pixelPalPlugin.ts'
+import { pixelPalNotices } from './scripts/pixelPalNotices.ts'
 
 /** The editor as an installable Progressive Web App (`pnpm build:app` → `dist-app/`). */
 export default defineConfig({
@@ -14,7 +14,7 @@ export default defineConfig({
   plugins: [
     react(),
     enginePlayer(),
-    pixelPal(),
+    pixelPalNotices(),
     VitePWA({
       // 'prompt': a new version waits until the user accepts it, so a reload never loses unsaved work.
       registerType: 'prompt',
@@ -42,15 +42,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The editor, the engine player and Pixel Pal all work offline once installed.
+        // The editor (sprite editor included) and the engine player work offline once installed.
         globPatterns: ['**/*.{js,css,html,png,svg,woff,woff2,ico,json}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
-        // Pixel Pal is its own page inside an iframe, not part of the app shell.
-        navigateFallbackDenylist: [/\/pixel-pal\//],
         cleanupOutdatedCaches: true,
-        // Pixel Pal is precached as index.html but opened as index.html?embed.
-        ignoreURLParametersMatching: [/^embed$/, /^utm_/, /^fbclid$/],
       },
     }),
   ],

@@ -29,7 +29,7 @@ authoring by hand, with an optional AI assistant, or any mix of the two.
 | ---------------------------------------- | -------------------------------------------------------------------------------------- |
 | [`@rpgstudio/core`](packages/core)       | Zod schemas, plugin manager, typed event bus, grid math, A\*, RNG                      |
 | [`@rpgstudio/engine`](packages/engine)   | ECS runtime, headless simulation harness, PixiJS renderer, audio                       |
-| [`@rpgstudio/editor`](packages/editor)   | React/MUI authoring shell, Redux store, map canvas, Pixel Pal bridge, export, PWA      |
+| [`@rpgstudio/editor`](packages/editor)   | React/MUI authoring shell, Redux store, map canvas, sprite editor, export, PWA         |
 | [`@rpgstudio/harness`](packages/harness) | AI agent harness: Anthropic and OpenAI-compatible providers, tool calls, agent loop    |
 | [`@rpgstudio/e2e`](packages/e2e)         | Playwright end-to-end tests of the built editor, an exported game and the AI assistant |
 
@@ -90,5 +90,5 @@ build order, while published consumers receive `dist/`.
 
 ## License
 
-[CC BY-NC-SA 4.0](LICENSE). Builds include [Pixel Pal](https://github.com/jeremyckahn/pixel-pal), which is GPL-2.0, as a
-separate page under `pixel-pal/` with its license.
+[CC BY-NC-SA 4.0](LICENSE). Builds include [Pixel Pal](https://github.com/jeremyckahn/pixel-pal), which is GPL-2.0;
+`licenses.md` and `licenses-pixel-pal.md` in the build hold its license and those of everything else inside.

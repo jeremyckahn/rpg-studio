@@ -7,7 +7,7 @@ import { type PluginTrust } from '../plugins/pluginTrust.ts'
 import { type PreviewHub } from '../preview/previewHub.ts'
 import { applyActions } from '../scripting/applyActions.ts'
 import { type EditorStoreHandle } from '../store/index.ts'
-import { type ImageDecoder } from '../pixelPal/bridge.ts'
+import { type ImageDecoder } from '../project/decodeImage.ts'
 import { decodeImage as defaultDecode, toImagePart } from './images.ts'
 
 export interface PlanStep {

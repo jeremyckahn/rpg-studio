@@ -34,6 +34,10 @@ export const selectEditedEventMap = (state: RootState): Tilemap | undefined => {
 export const selectIsDirty = (state: RootState): boolean =>
   state.project.revision !== state.editorUi.savedRevision || state.assets.unsaved
 
+/** Anything that leaving or replacing the project would lose: a sprite being drawn counts too. */
+export const selectHasUnsavedWork = (state: RootState): boolean =>
+  selectIsDirty(state) || state.editorUi.unsavedSprite !== null
+
 export const selectCanUndo = (state: RootState): boolean => state.history.past.length > 0
 
 export const selectCanRedo = (state: RootState): boolean => state.history.future.length > 0
